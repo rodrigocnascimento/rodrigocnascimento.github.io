@@ -253,3 +253,79 @@ html[data-breached="true"] .tmux-pane {
 .animate-breach-glitch {
   animation: breach-glitch 3.6s infinite;
 }
+
+/* Root Theme Palettes (unlocked via /admin console) */
+html[data-theme="phosphor"] {
+  --color-crust: #030b05;
+  --color-mantle: #06140a;
+  --color-panel: #0a1f10;
+  --color-surface0: #164023;
+  --color-surface1: #1f5c32;
+  --color-text: #c6ffd6;
+  --color-subtext1: #93f0ae;
+  --color-subtext0: #69c987;
+  --color-amber: #39ff7a;
+  --color-phosphor: #7dffaa;
+  --color-cyan: #57e389;
+  --color-mauve: #8ff0a4;
+}
+
+html[data-theme="gruvbox"] {
+  --color-crust: #1d2021;
+  --color-mantle: #242424;
+  --color-panel: #282828;
+  --color-surface0: #3c3836;
+  --color-surface1: #504945;
+  --color-text: #ebdbb2;
+  --color-subtext1: #d5c4a1;
+  --color-subtext0: #bdae93;
+  --color-amber: #fe8019;
+  --color-phosphor: #b8bb26;
+  --color-cyan: #83a598;
+  --color-mauve: #d3869b;
+}
+
+html[data-theme="tokyo"] {
+  --color-crust: #0f111a;
+  --color-mantle: #16161e;
+  --color-panel: #1a1b26;
+  --color-surface0: #292e42;
+  --color-surface1: #3b4261;
+  --color-text: #c0caf5;
+  --color-subtext1: #a9b1d6;
+  --color-subtext0: #9aa5ce;
+  --color-amber: #ff9e64;
+  --color-phosphor: #9ece6a;
+  --color-cyan: #7aa2f7;
+  --color-mauve: #bb9af7;
+}
+
+html[data-theme="phosphor"] .tmux-pane,
+html[data-theme="gruvbox"] .tmux-pane,
+html[data-theme="tokyo"] .tmux-pane {
+  background-color: color-mix(in srgb, var(--color-panel) 94%, transparent);
+  border-color: var(--color-surface0);
+}
+
+html[data-theme="phosphor"] .tmux-pane-deep,
+html[data-theme="gruvbox"] .tmux-pane-deep,
+html[data-theme="tokyo"] .tmux-pane-deep {
+  background-color: color-mix(in srgb, var(--color-crust) 96%, transparent);
+  border-color: var(--color-surface0);
+}
+
+/* Global optional CRT scanline overlay toggled from /admin */
+.global-crt-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.16) 3px,
+    rgba(0, 0, 0, 0.16) 4px
+  );
+  opacity: 0.72;
+}

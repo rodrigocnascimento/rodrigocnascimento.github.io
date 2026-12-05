@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useUi } from '~/context/ui-context'
 import type { CatVoice } from '~/lib/sfx'
 
@@ -12,7 +12,7 @@ interface CatAgent {
   eyes: string
 }
 
-const CATS: CatAgent[] = [
+const BASE_CATS: CatAgent[] = [
   {
     voice: 'loro',
     name: 'Lôro',
@@ -52,21 +52,38 @@ const CATS: CatAgent[] = [
 ]
 
 export function CatsParade() {
-  const { catsActive, playCatMeow } = useUi()
-  const [meowing, setMeowing] = useState<Partial<Record<CatVoice, boolean>>>({})
-  const timersRef = useRef<Partial<Record<CatVoice, number>>>({})
+  const { catsActive, playCatMeow, adminPrefs } = useUi()
+  const [meowing, setMeowing] = useState<Record<string, boolean>>({})
+  const timersRef = useRef<Record<string, number>>({})
+
+  const activeSquad = useMemo(() => {
+    const speed = Math.max(0.5, Math.min(2.5, adminPrefs.catSpeed))
+    const list: Array<CatAgent & { instanceId: string }> = []
+    for (let wave = 0; wave < adminPrefs.catMultiplier; wave++) {
+      for (const cat of BASE_CATS) {
+        const waveOffset = wave * -6.5
+        list.push({
+          ...cat,
+          instanceId: `${cat.voice}-${wave}`,
+          durationSec: Number((cat.durationSec / speed).toFixed(2)),
+          delaySec: Number(((cat.delaySec + waveOffset) / speed).toFixed(2)),
+        })
+      }
+    }
+    return list
+  }, [adminPrefs.catMultiplier, adminPrefs.catSpeed])
 
   const handleCatClick = useCallback(
-    (cat: CatAgent) => {
-      playCatMeow(cat.voice)
-      setMeowing((prev) => ({ ...prev, [cat.voice]: true }))
+    (instanceId: string, voice: CatVoice) => {
+      playCatMeow(voice)
+      setMeowing((prev) => ({ ...prev, [instanceId]: true }))
 
-      const existing = timersRef.current[cat.voice]
+      const existing = timersRef.current[instanceId]
       if (existing) {
         window.clearTimeout(existing)
       }
-      timersRef.current[cat.voice] = window.setTimeout(() => {
-        setMeowing((prev) => ({ ...prev, [cat.voice]: false }))
+      timersRef.current[instanceId] = window.setTimeout(() => {
+        setMeowing((prev) => ({ ...prev, [instanceId]: false }))
       }, 1100)
     },
     [playCatMeow],
@@ -76,11 +93,11 @@ export function CatsParade() {
 
   return (
     <div aria-label="Patrulha de gatos" className="pointer-events-none fixed inset-x-0 bottom-0 z-[45]">
-      {CATS.map((cat) => {
-        const isMeowing = Boolean(meowing[cat.voice])
+      {activeSquad.map((cat) => {
+        const isMeowing = Boolean(meowing[cat.instanceId])
         return (
           <div
-            key={cat.voice}
+            key={cat.instanceId}
             className="cat-walker"
             style={{
               animationDuration: `${cat.durationSec}s`,
@@ -89,7 +106,7 @@ export function CatsParade() {
           >
             <button
               type="button"
-              onClick={() => handleCatClick(cat)}
+              onClick={() => handleCatClick(cat.instanceId, cat.voice)}
               title={`Clique em ${cat.name} para ouvir o miado`}
               aria-label={`${cat.name}: clique para miar`}
               className="cat-sprite pointer-events-auto cursor-pointer border-0 bg-transparent p-0 font-mono leading-none select-none focus:outline-none"

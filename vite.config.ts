@@ -25,7 +25,7 @@ export default defineConfig({
         { path: '/articles' },
         { path: '/homelab' },
         { path: '/ping' },
-        { path: '/settings' },
+        { path: '/admin' },
       ],
     }),
     viteReact(),
@@ -33,7 +33,7 @@ export default defineConfig({
       preset: 'static',
       prerender: {
         crawlLinks: true,
-        routes: ['/', '/systems', '/articles', '/homelab', '/ping', '/settings'],
+        routes: ['/', '/systems', '/articles', '/homelab', '/ping', '/admin'],
       },
     }),
   ],

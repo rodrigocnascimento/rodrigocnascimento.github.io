@@ -49,6 +49,11 @@ const INITIAL_HISTORY: TerminalEntry[] = [
     type: 'system',
     text: 'rodrigo.is-a.dev :: interactive zsh dock v2.2 (100% client-side) — digite "help", "top" ou clique nos chips.',
   },
+  {
+    id: 2,
+    type: 'amber',
+    text: '[AUDIT] 1 pending notice in "admin" — execute "admin" para inspecionar logs do sistema.',
+  },
 ]
 
 const LINE_STYLE_MAP: Record<TerminalLineType, string> = {
@@ -248,9 +253,11 @@ export function InteractiveShell() {
     registerDigChallenge,
     verifyEscalationPassword,
     resetCtf,
+    adminPrefs,
   } = useUi()
 
   const isLeaked = securityLevel === 2
+  const showBreachUi = isLeaked && adminPrefs.showBreachedAtmosphere
 
   const [history, setHistory] = useState<TerminalEntry[]>(INITIAL_HISTORY)
   const [input, setInput] = useState('')
@@ -269,7 +276,7 @@ export function InteractiveShell() {
   const promptPrefix = isLeaked ? 'MUTHUR#' : 'rodrigo@hal9000 ~ %'
 
   const quickChips = isLeaked
-    ? ['help', 'top', 'admin --help', 'admin settings', 'npx rodrigocnascimento', 'summon cats']
+    ? ['help', 'top', 'admin --help', 'admin console', 'npx rodrigocnascimento', 'summon cats']
     : ['help', 'top', 'repos', 'gists', 'articles', 'npx rodrigocnascimento', 'sudo summon cats']
 
   const appendLines = useCallback(
@@ -300,7 +307,7 @@ export function InteractiveShell() {
   }, [history])
 
   const mountRoute = useCallback(
-    (target: '/' | '/systems' | '/articles' | '/homelab' | '/ping' | '/settings', label: string) => {
+    (target: '/' | '/systems' | '/articles' | '/homelab' | '/ping' | '/admin', label: string) => {
       playSfx('tab')
       appendLines([
         { type: 'amber', text: `Montando painel ${label} (${target})...` },
@@ -446,17 +453,64 @@ export function InteractiveShell() {
 
       appendLines([{ type: 'cmd', text: `${promptPrefix} ${trimmed}` }])
 
-      // Pipe: echo "<base64>" | base64 -d (or --decode) — preserves exact Base64 case!
-      const pipeMatch = trimmed.match(
-        /^echo\s+(?:-n\s+)?(.+?)\s*\|\s*base64\s+(-d|--decode)\s*$/i,
-      )
-      if (pipeMatch) {
-        const rawPayload = stripOuterQuotes(pipeMatch[1])
-        handleDecodedOutput(rawPayload)
+      // Pipe handling FIRST so typos like `echo "..." | bas64 -d` return command not found!
+      if (trimmed.includes('|')) {
+        const pipeIndex = trimmed.indexOf('|')
+        const lhs = trimmed.slice(0, pipeIndex).trim()
+        const rhs = trimmed.slice(pipeIndex + 1).trim()
+
+        if (!rhs) {
+          playSfx('error')
+          appendLines([{ type: 'error', text: 'zsh: parse error near `|`' }])
+          return
+        }
+
+        const lhsTokens = lhs.split(/\s+/)
+        const lhsCmd = (lhsTokens[0] ?? '').toLowerCase()
+        const rhsTokens = rhs.split(/\s+/)
+        const rhsCmd = rhsTokens[0] ?? ''
+        const rhsCmdLower = rhsCmd.toLowerCase()
+
+        if (lhsCmd !== 'echo') {
+          playSfx('error')
+          appendLines([
+            {
+              type: 'error',
+              text: `zsh: command not found ou pipe não suportado em '${lhsTokens[0]}'. Use: echo "<base64>" | base64 -d`,
+            },
+          ])
+          return
+        }
+
+        if (rhsCmdLower !== 'base64') {
+          playSfx('error')
+          appendLines([
+            {
+              type: 'error',
+              text: `zsh: command not found: ${rhsCmd}`,
+            },
+          ])
+          return
+        }
+
+        const rhsArgs = rhsTokens.slice(1)
+        if (rhsArgs.length === 1 && (rhsArgs[0] === '-d' || rhsArgs[0] === '--decode')) {
+          const rawArg = lhs.replace(/^echo\s*(?:-n\s+)?/i, '')
+          handleDecodedOutput(stripOuterQuotes(rawArg))
+          return
+        }
+
+        playSfx('error')
+        appendLines([
+          {
+            type: 'error',
+            text: `base64: opção inválida '${rhsArgs.join(' ')}'. Execute 'base64 --help' para ver o uso.`,
+          },
+        ])
         return
       }
 
-      // Standalone `echo <value>`
+      // Standalone `echo <value>` (no pipe)
       if (/^echo(\s|$)/i.test(trimmed)) {
         playSfx('command')
         const rawArg = trimmed.replace(/^echo\s*(?:-n\s+)?/i, '')
@@ -602,18 +656,25 @@ export function InteractiveShell() {
         return
       }
 
-      if (normalized === 'admin settings') {
+      if (
+        normalized === 'admin console' ||
+        normalized === 'admin panel' ||
+        normalized === 'admin open' ||
+        normalized === 'admin settings' ||
+        normalized === 'cd admin' ||
+        normalized === 'cd /admin'
+      ) {
         if (!isLeaked) {
           playSfx('error')
           appendLines([
             {
               type: 'error',
-              text: `admin settings: permissão negada (Security Level ${securityLevel}). Requer privilégios MUTHUR#.`,
+              text: `${trimmed}: permissão negada (Security Level ${securityLevel}). Requer privilégios MUTHUR#.`,
             },
           ])
           return
         }
-        mountRoute('/settings', 'ROOT SETTINGS // MUTHUR#')
+        mountRoute('/admin', 'ROOT CONSOLE // MUTHUR#')
         return
       }
 
@@ -1049,7 +1110,7 @@ export function InteractiveShell() {
       onClick={handleContainerClick}
       style={{ height: 'var(--shell-dock-height)' }}
       className={`fixed inset-x-0 bottom-9 z-[35] flex w-full cursor-text flex-col overflow-hidden border-t bg-crust/98 backdrop-blur-md ${
-        isLeaked
+        showBreachUi
           ? 'border-red/65 shadow-[0_-10px_36px_rgba(243,139,168,0.22)]'
           : 'border-surface0 shadow-[0_-10px_32px_rgba(0,0,0,0.58)]'
       }`}
@@ -1206,7 +1267,7 @@ export function InteractiveShell() {
             sudoPasswordMode
               ? 'Digite a senha do x-token-hint (ESC para cancelar)...'
               : isLeaked
-                ? 'Digite "admin --help", "admin settings" ou qualquer comando...'
+                ? 'Digite "admin --help", "admin console" ou qualquer comando...'
                 : 'Digite um comando (ex: help, top, admin, sudo --help, base64 --help)...'
           }
           autoComplete="off"

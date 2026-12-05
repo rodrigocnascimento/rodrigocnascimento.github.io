@@ -10,8 +10,10 @@ import { CTF_CLUES, sha256Hex, type SecurityLevel } from '~/lib/ctf'
 import { sfx, type CatVoice, type SfxKind } from '~/lib/sfx'
 
 export type VimMode = 'NORMAL' | 'INSERT'
+export type ThemePalette = 'mocha' | 'phosphor' | 'gruvbox' | 'tokyo'
 
 const CTF_STORAGE_KEY = 'rodrigo.ctf.state.v1'
+const ADMIN_PREFS_STORAGE_KEY = 'rodrigo.admin.prefs.v1'
 
 interface PersistedCtfState {
   securityLevel: SecurityLevel
@@ -21,12 +23,30 @@ interface PersistedCtfState {
   breachDurationMs: number | null
 }
 
+export interface AdminPreferences {
+  themePalette: ThemePalette
+  crtScanlines: boolean
+  showBreachedAtmosphere: boolean
+  catSpeed: number
+  catMultiplier: 1 | 2 | 3
+  hackerName: string
+}
+
 const DEFAULT_CTF_STATE: PersistedCtfState = {
   securityLevel: 0,
   decodedClues: [],
   challengeHash: null,
   level1StartedAt: null,
   breachDurationMs: null,
+}
+
+export const DEFAULT_ADMIN_PREFS: AdminPreferences = {
+  themePalette: 'mocha',
+  crtScanlines: false,
+  showBreachedAtmosphere: true,
+  catSpeed: 1,
+  catMultiplier: 1,
+  hackerName: '',
 }
 
 export interface ClueDecodeOutcome {
@@ -42,6 +62,7 @@ interface UiContextValue {
   playSfx: (kind?: SfxKind) => void
   playCatMeow: (voice: CatVoice) => void
   catsActive: boolean
+  setCatsActive: (active: boolean) => void
   summonCats: () => boolean
   dismissCats: () => void
   muthurOpen: boolean
@@ -63,6 +84,10 @@ interface UiContextValue {
   registerDigChallenge: (tokenPlain: string) => Promise<{ promotedToLevel1: boolean }>
   verifyEscalationPassword: (candidate: string) => Promise<boolean>
   resetCtf: () => void
+  // Root Admin Preferences
+  adminPrefs: AdminPreferences
+  updateAdminPrefs: (patch: Partial<AdminPreferences>) => void
+  resetAdminPrefs: () => void
 }
 
 const UiContext = createContext<UiContextValue | null>(null)
@@ -96,10 +121,41 @@ function readPersistedCtf(): PersistedCtfState {
   }
 }
 
-function persistCtf(state: PersistedCtfState): void {
+function readPersistedAdminPrefs(): AdminPreferences {
+  if (typeof window === 'undefined') return DEFAULT_ADMIN_PREFS
+  try {
+    const raw = window.localStorage.getItem(ADMIN_PREFS_STORAGE_KEY)
+    if (!raw) return DEFAULT_ADMIN_PREFS
+    const parsed = JSON.parse(raw) as Partial<AdminPreferences>
+    const palette: ThemePalette =
+      parsed.themePalette === 'phosphor' ||
+      parsed.themePalette === 'gruvbox' ||
+      parsed.themePalette === 'tokyo'
+        ? parsed.themePalette
+        : 'mocha'
+    const mult = parsed.catMultiplier === 2 || parsed.catMultiplier === 3 ? parsed.catMultiplier : 1
+    const speed =
+      typeof parsed.catSpeed === 'number' && parsed.catSpeed >= 0.5 && parsed.catSpeed <= 2.5
+        ? parsed.catSpeed
+        : 1
+    return {
+      themePalette: palette,
+      crtScanlines: Boolean(parsed.crtScanlines),
+      showBreachedAtmosphere:
+        typeof parsed.showBreachedAtmosphere === 'boolean' ? parsed.showBreachedAtmosphere : true,
+      catSpeed: speed,
+      catMultiplier: mult,
+      hackerName: typeof parsed.hackerName === 'string' ? parsed.hackerName : '',
+    }
+  } catch {
+    return DEFAULT_ADMIN_PREFS
+  }
+}
+
+function persistJson(key: string, value: unknown): void {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(CTF_STORAGE_KEY, JSON.stringify(state))
+    window.localStorage.setItem(key, JSON.stringify(value))
   } catch {
     // Ignore storage errors
   }
@@ -114,28 +170,41 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [shellMinimized, setShellMinimized] = useState(false)
   const [shellHeightPx, setShellHeightPx] = useState<number | null>(null)
   const [ctf, setCtf] = useState<PersistedCtfState>(DEFAULT_CTF_STATE)
+  const [adminPrefs, setAdminPrefs] = useState<AdminPreferences>(DEFAULT_ADMIN_PREFS)
   const [hydrated, setHydrated] = useState(false)
 
   useEffect(() => {
     setSfxEnabled(sfx.isEnabled())
     setCtf(readPersistedCtf())
+    setAdminPrefs(readPersistedAdminPrefs())
     setHydrated(true)
   }, [])
 
   useEffect(() => {
     if (!hydrated) return
-    persistCtf(ctf)
+    persistJson(CTF_STORAGE_KEY, ctf)
   }, [ctf, hydrated])
 
-  // Sync breached visual attribute on <html> for global compromised styling
+  useEffect(() => {
+    if (!hydrated) return
+    persistJson(ADMIN_PREFS_STORAGE_KEY, adminPrefs)
+  }, [adminPrefs, hydrated])
+
+  // Sync breached visual attribute & root theme palette on <html>
   useEffect(() => {
     const root = document.documentElement
-    if (ctf.securityLevel === 2) {
+    if (ctf.securityLevel === 2 && adminPrefs.showBreachedAtmosphere) {
       root.setAttribute('data-breached', 'true')
     } else {
       root.removeAttribute('data-breached')
     }
-  }, [ctf.securityLevel])
+
+    if (adminPrefs.themePalette === 'mocha') {
+      root.removeAttribute('data-theme')
+    } else {
+      root.setAttribute('data-theme', adminPrefs.themePalette)
+    }
+  }, [ctf.securityLevel, adminPrefs.showBreachedAtmosphere, adminPrefs.themePalette])
 
   // Sync CSS custom property --shell-dock-height so cats & shell stay locked in step
   useEffect(() => {
@@ -303,11 +372,29 @@ export function UiProvider({ children }: { children: ReactNode }) {
     [ctf.challengeHash],
   )
 
+  const updateAdminPrefs = useCallback((patch: Partial<AdminPreferences>) => {
+    setAdminPrefs((prev) => ({ ...prev, ...patch }))
+  }, [])
+
+  const resetAdminPrefs = useCallback(() => {
+    setAdminPrefs(DEFAULT_ADMIN_PREFS)
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem(ADMIN_PREFS_STORAGE_KEY)
+      } catch {
+        // ignore
+      }
+    }
+    sfx.play('click')
+  }, [])
+
   const resetCtf = useCallback(() => {
     setCtf(DEFAULT_CTF_STATE)
+    setAdminPrefs(DEFAULT_ADMIN_PREFS)
     if (typeof window !== 'undefined') {
       try {
         window.localStorage.removeItem(CTF_STORAGE_KEY)
+        window.localStorage.removeItem(ADMIN_PREFS_STORAGE_KEY)
       } catch {
         // ignore
       }
@@ -323,6 +410,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
         playSfx,
         playCatMeow,
         catsActive,
+        setCatsActive,
         summonCats,
         dismissCats,
         muthurOpen,
@@ -343,6 +431,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
         registerDigChallenge,
         verifyEscalationPassword,
         resetCtf,
+        adminPrefs,
+        updateAdminPrefs,
+        resetAdminPrefs,
       }}
     >
       {children}

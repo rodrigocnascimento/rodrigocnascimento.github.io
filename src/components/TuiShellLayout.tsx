@@ -22,7 +22,7 @@ export interface TmuxTab {
   index: number
   shortcut: string
   label: string
-  to: '/' | '/systems' | '/articles' | '/homelab' | '/ping' | '/settings'
+  to: '/' | '/systems' | '/articles' | '/homelab' | '/ping' | '/admin'
 }
 
 export const TMUX_TABS: TmuxTab[] = [
@@ -56,12 +56,14 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
     securityLevel,
     level1StartedAt,
     breachDurationMs,
+    adminPrefs,
   } = useUi()
 
   const isLeaked = securityLevel === 2
+  const showBreachUi = isLeaked && adminPrefs.showBreachedAtmosphere
   const [liveElapsedMs, setLiveElapsedMs] = useState(0)
 
-  // Live intrusion timer once user hits Security Level 1, stops when Security Leaked (Level 2)
+  // Live intrusion timer once user hits Security Level 1, freezes when Security Leaked (Level 2)
   useEffect(() => {
     if (securityLevel === 2 && breachDurationMs !== null) {
       setLiveElapsedMs(breachDurationMs)
@@ -76,7 +78,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
     setLiveElapsedMs(0)
   }, [securityLevel, level1StartedAt, breachDurationMs])
 
-  // Global keyboard shortcuts: 1-5 to switch routes, j/k for Vim smooth scroll
+  // Global keyboard shortcuts: 1-5 (and 6 for /admin when breached) + j/k Vim scroll
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (muthurOpen) return
@@ -85,9 +87,8 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
 
       const key = event.key
 
-      // Route switch 1..5 (and 6 for /settings when Security Leaked)
       const activeTabs: TmuxTab[] = isLeaked
-        ? [...TMUX_TABS, { index: 5, shortcut: '6', label: 'settings', to: '/settings' }]
+        ? [...TMUX_TABS, { index: 5, shortcut: '6', label: 'admin', to: '/admin' }]
         : TMUX_TABS
 
       const matchedTab = activeTabs.find((t) => t.shortcut === key)
@@ -100,7 +101,6 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
         return
       }
 
-      // Vim-style smooth vertical scroll
       if (key === 'j') {
         event.preventDefault()
         window.scrollBy({ top: 140, behavior: 'smooth' })
@@ -119,7 +119,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
 
   const normalizedPath = pathname === '/' ? '/' : pathname.replace(/\/+$/, '')
   const visibleTabs: TmuxTab[] = isLeaked
-    ? [...TMUX_TABS, { index: 5, shortcut: '6', label: 'settings', to: '/settings' }]
+    ? [...TMUX_TABS, { index: 5, shortcut: '6', label: 'admin', to: '/admin' }]
     : TMUX_TABS
 
   return (
@@ -131,7 +131,9 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
       {/* Top TUI Header Bar */}
       <header
         className={`sticky top-0 z-20 border-b bg-crust/95 backdrop-blur-md ${
-          isLeaked ? 'border-red/55 shadow-[0_2px_18px_rgba(243,139,168,0.16)]' : 'border-surface0'
+          showBreachUi
+            ? 'border-red/55 shadow-[0_2px_18px_rgba(243,139,168,0.16)]'
+            : 'border-surface0'
         }`}
       >
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
@@ -144,19 +146,23 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
             >
               <span
                 className={`flex h-6 w-6 items-center justify-center border ${
-                  isLeaked
+                  showBreachUi
                     ? 'border-red/70 bg-red/15 text-red'
                     : 'border-amber/50 bg-amber/10 text-amber'
                 }`}
               >
-                {isLeaked ? <Skull className="h-3.5 w-3.5" /> : <Terminal className="h-3.5 w-3.5" />}
+                {showBreachUi ? (
+                  <Skull className="h-3.5 w-3.5" />
+                ) : (
+                  <Terminal className="h-3.5 w-3.5" />
+                )}
               </span>
               <span className="font-semibold tracking-tight">
                 {isLeaked ? (
                   <>
-                    <span className="text-red">MUTHUR</span>
+                    <span className={showBreachUi ? 'text-red' : 'text-amber'}>MUTHUR</span>
                     <span className="text-overlay1">@</span>
-                    <span className="text-amber">hal9000</span>
+                    <span className="text-phosphor">hal9000</span>
                   </>
                 ) : (
                   <>
@@ -176,7 +182,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
           <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
             {visibleTabs.map((tab) => {
               const active = normalizedPath === tab.to
-              const isSettings = tab.to === '/settings'
+              const isAdmin = tab.to === '/admin'
               return (
                 <Link
                   key={tab.to}
@@ -184,10 +190,10 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
                   onClick={() => playSfx('tab')}
                   className={`border px-2.5 py-1 font-mono text-xs transition ${
                     active
-                      ? isSettings
+                      ? isAdmin
                         ? 'border-red/80 bg-red/15 text-red'
                         : 'border-amber/70 bg-amber/12 text-amber'
-                      : isSettings
+                      : isAdmin
                         ? 'border-red/30 text-red/85 hover:border-red hover:bg-red/10 hover:text-red'
                         : 'border-transparent text-subtext0 hover:border-surface0 hover:bg-panel hover:text-text'
                   }`}
@@ -199,7 +205,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          {/* Right: Controls (Cats dismiss + SFX toggle + Non-clickable Security Level + Intrusion Timer) */}
+          {/* Right: Controls (Cats dismiss + SFX toggle + Non-clickable Security Level + Timer) */}
           <div className="flex items-center gap-2 font-mono text-[11px]">
             {catsActive && (
               <button
@@ -212,7 +218,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
                 className="flex cursor-pointer items-center gap-1 border border-mauve/50 bg-mauve/10 px-2 py-1 text-mauve transition hover:bg-mauve/20"
               >
                 <Cat className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">CATS:4</span>
+                <span className="hidden sm:inline">CATS:{adminPrefs.catMultiplier * 4}</span>
               </button>
             )}
 
@@ -261,7 +267,11 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
 
             {securityLevel === 2 && (
               <div className="flex select-none items-center gap-1.5">
-                <span className="animate-breach-glitch flex items-center gap-1.5 border border-red/80 bg-red/15 px-2.5 py-1 font-bold text-red">
+                <span
+                  className={`flex items-center gap-1.5 border border-red/80 bg-red/15 px-2.5 py-1 font-bold text-red ${
+                    showBreachUi ? 'animate-breach-glitch' : ''
+                  }`}
+                >
                   <Skull className="h-3.5 w-3.5" />
                   <span>Security Leaked</span>
                 </span>
@@ -279,10 +289,10 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        {/* Compromised Banner Strip when Security Leaked */}
-        {isLeaked && (
+        {/* Compromised Banner Strip when Security Leaked & Breached Atmosphere active */}
+        {showBreachUi && (
           <div className="border-t border-red/40 bg-red/10 px-4 py-1 text-center font-mono text-[10px] tracking-widest text-red uppercase">
-            [!] WARNING: KERNEL SECURITY EXPOSED // ROOT SHELL MUTHUR# ACTIVE // TYPE &quot;admin --help&quot; FOR OVERRIDE CONTROLS
+            [!] WARNING: KERNEL SECURITY EXPOSED // ROOT SHELL MUTHUR# ACTIVE // TYPE &quot;admin --help&quot; OR OPEN [5:admin]
           </div>
         )}
       </header>
@@ -301,11 +311,14 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
       {/* MU-TH-UR 6000 Fullscreen Overlay (50vw) */}
       <MuthurOverlay />
 
+      {/* Optional Global CRT Scanlines (toggled in /admin) */}
+      {adminPrefs.crtScanlines && <div aria-hidden="true" className="global-crt-overlay" />}
+
       {/* Fixed Bottom Tmux / Lualine Status Bar (full-bleed edge-to-edge) */}
       <footer
         aria-label="Tmux status bar"
         className={`fixed inset-x-0 bottom-0 z-40 w-full border-t bg-crust/98 font-mono text-[11px] backdrop-blur-md ${
-          isLeaked ? 'border-red/60' : 'border-surface0'
+          showBreachUi ? 'border-red/60' : 'border-surface0'
         }`}
       >
         <div className="flex h-9 w-full items-stretch justify-between overflow-x-auto">
@@ -313,7 +326,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
           <div className="flex shrink-0 items-stretch">
             <div
               className={`flex items-center gap-1.5 px-3 font-bold tracking-wider ${
-                isLeaked
+                showBreachUi
                   ? 'bg-red text-crust'
                   : vimMode === 'INSERT'
                     ? 'bg-amber text-crust'
@@ -325,11 +338,11 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
             </div>
             <div
               className={`flex items-center gap-1.5 border-r border-surface0 bg-panel px-3 ${
-                isLeaked ? 'text-red' : 'text-cyan'
+                showBreachUi ? 'text-red' : 'text-cyan'
               }`}
             >
               <GitBranch className="h-3 w-3" />
-              <span>{isLeaked ? 'main [EXPOSED]' : 'main'}</span>
+              <span>{showBreachUi ? 'main [EXPOSED]' : 'main'}</span>
             </div>
           </div>
 
@@ -340,7 +353,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
           >
             {visibleTabs.map((tab) => {
               const active = normalizedPath === tab.to
-              const isSettings = tab.to === '/settings'
+              const isAdmin = tab.to === '/admin'
               return (
                 <Link
                   key={tab.to}
@@ -348,10 +361,10 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
                   onClick={() => playSfx('tab')}
                   className={`shrink-0 px-2 py-1 transition ${
                     active
-                      ? isSettings
+                      ? isAdmin
                         ? 'bg-red/20 font-semibold text-red'
                         : 'bg-amber/20 font-semibold text-amber'
-                      : isSettings
+                      : isAdmin
                         ? 'text-red/85 hover:bg-red/15 hover:text-red'
                         : 'text-subtext0 hover:bg-panel hover:text-text'
                   }`}
@@ -390,8 +403,8 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
               <span>
                 <kbd className="text-text">j/k</kbd> scroll
               </span>
-              <span className={isLeaked ? 'font-semibold text-red' : 'text-phosphor'}>
-                {isLeaked ? 'SECURITY LEAKED' : 'rodrigo.is-a.dev'}
+              <span className={showBreachUi ? 'font-semibold text-red' : 'text-phosphor'}>
+                {showBreachUi ? 'SECURITY LEAKED' : 'rodrigo.is-a.dev'}
               </span>
             </div>
           </div>

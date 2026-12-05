@@ -126,10 +126,23 @@ export const ADMIN_HELP_TEXT = [
   '',
   'Usage:',
   '  admin               Open compromised MU-TH-UR 6000 breach overlay',
-  '  admin settings      Mount restricted system configuration panel (/settings)',
+  '  admin console       Mount restricted root control panel (/admin)',
   '  admin --help        Display this privileged command manual',
   '  admin reset         Wipe breach state and restart CTF from Security Level 0',
 ].join('\n')
+
+export function getBreachRank(durationMs: number | null): {
+  grade: string
+  title: string
+  color: string
+} {
+  const sec = (durationMs ?? 0) / 1000
+  if (sec <= 30) return { grade: 'S+', title: 'ZERO-DAY PHANTOM', color: '#f38ba8' }
+  if (sec <= 60) return { grade: 'S', title: 'ELITE INTRUDER', color: '#fab387' }
+  if (sec <= 120) return { grade: 'A+', title: 'SHADOW OPERATOR', color: '#a6e3a1' }
+  if (sec <= 300) return { grade: 'A', title: 'NETRUNNER', color: '#89b4fa' }
+  return { grade: 'B+', title: 'PERSISTENT RECON', color: '#cba6f7' }
+}
 
 export async function sha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input)

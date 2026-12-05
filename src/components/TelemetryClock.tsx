@@ -23,8 +23,8 @@ function formatBelemTime(date: Date): { clock: string; dateStr: string } {
 }
 
 export function TelemetryPanel() {
-  const { securityLevel } = useUi()
-  const isLeaked = securityLevel === 2
+  const { securityLevel, adminPrefs } = useUi()
+  const isLeaked = securityLevel === 2 && adminPrefs.showBreachedAtmosphere
 
   // Deterministic SSR initial state to guarantee zero hydration mismatch
   const [timeDisplay, setTimeDisplay] = useState<{ clock: string; dateStr: string }>({

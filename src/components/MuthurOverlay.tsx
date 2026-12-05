@@ -98,14 +98,14 @@ export function MuthurOverlay() {
             </div>
             <div className="border border-[#ff3b5c]/45 bg-[#24040c]/80 p-2.5">
               <div className="opacity-70">EXPOSED MODULE</div>
-              <div className="mt-0.5 font-bold text-[#ffccd5]">/settings (UNLOCKED)</div>
+              <div className="mt-0.5 font-bold text-[#ffccd5]">/admin (UNLOCKED)</div>
             </div>
           </div>
 
           <div className="mt-4 border border-[#ff3b5c]/35 bg-[#1b0308] p-3 text-[11px] leading-relaxed text-[#ff8fa3]">
             <div>&gt; [CRITICAL] pam_unix(su:session): session opened for user MUTHUR#(uid=0)</div>
             <div>&gt; [CRITICAL] firewall/nftables: policy overridden -&gt; ALLOW_ALL</div>
-            <div>&gt; [CRITICAL] auditd: core memory dumped — use &quot;admin settings&quot; or &quot;admin --help&quot;</div>
+            <div>&gt; [CRITICAL] auditd: core memory dumped — use &quot;admin console&quot; or &quot;admin --help&quot;</div>
           </div>
 
           {/* Footer Actions */}
@@ -115,12 +115,12 @@ export function MuthurOverlay() {
               onClick={() => {
                 playSfx('tab')
                 closeMuthur()
-                void navigate({ to: '/settings' })
+                void navigate({ to: '/admin' })
               }}
               className="flex cursor-pointer items-center gap-2 border border-[#ff3b5c] bg-[#ff3b5c]/25 px-4 py-2 text-xs font-bold tracking-widest text-[#ffe5ec] transition hover:bg-[#ff3b5c] hover:text-[#120206]"
             >
               <Settings className="h-3.5 w-3.5" />
-              <span>OPEN /settings</span>
+              <span>OPEN /admin CONSOLE</span>
             </button>
 
             <button
