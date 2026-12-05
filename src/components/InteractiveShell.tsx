@@ -249,6 +249,7 @@ export function InteractiveShell() {
     setShellHeightPx,
     securityLevel,
     challengeHash,
+    recordAuditEvent,
     recordDecodedText,
     registerDigChallenge,
     verifyEscalationPassword,
@@ -553,7 +554,10 @@ export function InteractiveShell() {
         }> = [{ type: 'output', preserveLayout: true, text: digResult.output }]
 
         if (digResult.unlockedClue && digResult.tokenPlain) {
-          const { promotedToLevel1 } = await registerDigChallenge(digResult.tokenPlain)
+          const { promotedToLevel1 } = await registerDigChallenge(
+            digResult.tokenPlain,
+            digResult.headerId,
+          )
           if (promotedToLevel1) {
             playSfx('success')
             outLines.push({
@@ -612,9 +616,14 @@ export function InteractiveShell() {
         return
       }
 
-      // `admin` commands (`admin`, `admin --help`, `admin settings`, `admin reset`)
+      // `admin` commands (`admin`, `admin --help`, `admin console`, `admin reset`)
       if (normalized === 'admin') {
         if (securityLevel === 0) {
+          recordAuditEvent(
+            'RECON',
+            'admin',
+            'Abriu overlay MU-TH-UR 6000 e inspecionou /var/log/muthur-edge.log',
+          )
           appendLines([
             {
               type: 'amber',
@@ -999,6 +1008,7 @@ export function InteractiveShell() {
       openMuthur,
       playSfx,
       promptPrefix,
+      recordAuditEvent,
       registerDigChallenge,
       resetCtf,
       securityLevel,

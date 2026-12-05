@@ -6,7 +6,13 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { CTF_CLUES, sha256Hex, type SecurityLevel } from '~/lib/ctf'
+import {
+  CTF_CLUES,
+  sha256Hex,
+  type AuditStage,
+  type AuditTrailEvent,
+  type SecurityLevel,
+} from '~/lib/ctf'
 import { sfx, type CatVoice, type SfxKind } from '~/lib/sfx'
 
 export type VimMode = 'NORMAL' | 'INSERT'
@@ -21,6 +27,7 @@ interface PersistedCtfState {
   challengeHash: string | null
   level1StartedAt: number | null
   breachDurationMs: number | null
+  auditTrail: AuditTrailEvent[]
 }
 
 export interface AdminPreferences {
@@ -38,6 +45,7 @@ const DEFAULT_CTF_STATE: PersistedCtfState = {
   challengeHash: null,
   level1StartedAt: null,
   breachDurationMs: null,
+  auditTrail: [],
 }
 
 export const DEFAULT_ADMIN_PREFS: AdminPreferences = {
@@ -80,8 +88,13 @@ interface UiContextValue {
   challengeHash: string | null
   level1StartedAt: number | null
   breachDurationMs: number | null
+  auditTrail: AuditTrailEvent[]
+  recordAuditEvent: (stage: AuditStage, command: string, detail: string) => void
   recordDecodedText: (decodedText: string) => ClueDecodeOutcome
-  registerDigChallenge: (tokenPlain: string) => Promise<{ promotedToLevel1: boolean }>
+  registerDigChallenge: (
+    tokenPlain: string,
+    headerId?: number,
+  ) => Promise<{ promotedToLevel1: boolean }>
   verifyEscalationPassword: (candidate: string) => Promise<boolean>
   resetCtf: () => void
   // Root Admin Preferences
@@ -115,6 +128,17 @@ function readPersistedCtf(): PersistedCtfState {
       level1StartedAt: typeof parsed.level1StartedAt === 'number' ? parsed.level1StartedAt : null,
       breachDurationMs:
         typeof parsed.breachDurationMs === 'number' ? parsed.breachDurationMs : null,
+      auditTrail: Array.isArray(parsed.auditTrail)
+        ? parsed.auditTrail.filter(
+            (ev): ev is AuditTrailEvent =>
+              Boolean(ev) &&
+              typeof ev.id === 'string' &&
+              typeof ev.timestamp === 'number' &&
+              typeof ev.stage === 'string' &&
+              typeof ev.command === 'string' &&
+              typeof ev.detail === 'string',
+          )
+        : [],
     }
   } catch {
     return DEFAULT_CTF_STATE
@@ -285,9 +309,50 @@ export function UiProvider({ children }: { children: ReactNode }) {
     sfx.play('tab')
   }, [])
 
+  const createAuditEntry = (
+    stage: AuditStage,
+    command: string,
+    detail: string,
+    timestamp = Date.now(),
+  ): AuditTrailEvent => ({
+    id: `${timestamp}-${Math.random().toString(36).slice(2, 7)}`,
+    timestamp,
+    stage,
+    command,
+    detail,
+  })
+
+  const recordAuditEvent = useCallback((stage: AuditStage, command: string, detail: string) => {
+    setCtf((prev) => ({
+      ...prev,
+      auditTrail: [...prev.auditTrail.slice(-29), createAuditEntry(stage, command, detail)],
+    }))
+  }, [])
+
   const recordDecodedText = useCallback(
     (decodedText: string): ClueDecodeOutcome => {
       const clean = decodedText.trim()
+
+      // Record when the player decodes the salted x-token-hint password!
+      if (/^glittering-prizes-\d+$/.test(clean)) {
+        setCtf((prev) => ({
+          ...prev,
+          auditTrail: [
+            ...prev.auditTrail.slice(-29),
+            createAuditEntry(
+              'DECODE',
+              'echo "<x-token-hint>" | base64 -d',
+              'Token salted de escalação decodificado via base64 -d',
+            ),
+          ],
+        }))
+        return {
+          newlyDecoded: false,
+          promotedToLevel1: false,
+          decodedCount: ctf.decodedClues.length,
+        }
+      }
+
       const matched = CTF_CLUES.find((c) => c.plain === clean)
       if (!matched) {
         return {
@@ -303,18 +368,41 @@ export function UiProvider({ children }: { children: ReactNode }) {
       const promotedToLevel1 = allDiscovered && ctf.securityLevel === 0
 
       if (!alreadyHas || promotedToLevel1) {
+        const now = Date.now()
         setCtf((prev) => {
           const merged = prev.decodedClues.includes(matched.id)
             ? prev.decodedClues
             : [...prev.decodedClues, matched.id]
           const ready = CTF_CLUES.every((c) => merged.includes(c.id))
           const nextLevel: SecurityLevel = ready && prev.securityLevel === 0 ? 1 : prev.securityLevel
+          const additions: AuditTrailEvent[] = []
+          if (!prev.decodedClues.includes(matched.id)) {
+            additions.push(
+              createAuditEntry(
+                'DECODE',
+                `echo "${matched.b64}" | base64 -d`,
+                `Fragmento decodificado (${merged.length}/3): "${matched.plain}"`,
+                now,
+              ),
+            )
+          }
+          if (ready && prev.securityLevel === 0) {
+            additions.push(
+              createAuditEntry(
+                'LEVEL',
+                'SECURITY LEVEL 0 -> 1',
+                'Pista completa montada ("dig into _cf.rodrigo.is-a.dev") — cronômetro iniciado',
+                now + 1,
+              ),
+            )
+          }
           return {
             ...prev,
             decodedClues: merged,
             securityLevel: nextLevel,
             level1StartedAt:
-              nextLevel >= 1 && prev.level1StartedAt === null ? Date.now() : prev.level1StartedAt,
+              nextLevel >= 1 && prev.level1StartedAt === null ? now : prev.level1StartedAt,
+            auditTrail: [...prev.auditTrail, ...additions].slice(-30),
           }
         })
       }
@@ -330,18 +418,42 @@ export function UiProvider({ children }: { children: ReactNode }) {
   )
 
   const registerDigChallenge = useCallback(
-    async (tokenPlain: string): Promise<{ promotedToLevel1: boolean }> => {
+    async (
+      tokenPlain: string,
+      headerId?: number,
+    ): Promise<{ promotedToLevel1: boolean }> => {
       const hash = await sha256Hex(tokenPlain)
       let promotedToLevel1 = false
+      const now = Date.now()
 
       setCtf((prev) => {
         const shouldPromote = prev.securityLevel === 0
         if (shouldPromote) promotedToLevel1 = true
+        const additions: AuditTrailEvent[] = []
+        if (shouldPromote) {
+          additions.push(
+            createAuditEntry(
+              'LEVEL',
+              'SECURITY LEVEL 0 -> 1',
+              'Reconhecimento DNS direto detectado — cronômetro iniciado',
+              now,
+            ),
+          )
+        }
+        additions.push(
+          createAuditEntry(
+            'DNS',
+            'dig _cf.rodrigo.is-a.dev',
+            `x-token-hint capturado (salt headerId=${headerId ?? 'random'}, sha256=${hash.slice(0, 12)}...)`,
+            now + 1,
+          ),
+        )
         return {
           ...prev,
           challengeHash: hash,
           securityLevel: shouldPromote ? 1 : prev.securityLevel,
-          level1StartedAt: prev.level1StartedAt ?? Date.now(),
+          level1StartedAt: prev.level1StartedAt ?? now,
+          auditTrail: [...prev.auditTrail, ...additions].slice(-30),
         }
       })
 
@@ -355,17 +467,35 @@ export function UiProvider({ children }: { children: ReactNode }) {
       if (!ctf.challengeHash) return false
       const candidateHash = await sha256Hex(candidate.trim())
       if (candidateHash !== ctf.challengeHash) {
+        setCtf((prev) => ({
+          ...prev,
+          auditTrail: [
+            ...prev.auditTrail.slice(-29),
+            createAuditEntry('AUTH', 'sudo su', 'Falha de autenticação — hash SHA-256 divergente'),
+          ],
+        }))
         return false
       }
 
       const now = Date.now()
-      setCtf((prev) => ({
-        ...prev,
-        securityLevel: 2,
-        level1StartedAt: prev.level1StartedAt ?? now,
-        breachDurationMs:
-          prev.breachDurationMs ?? Math.max(0, now - (prev.level1StartedAt ?? now)),
-      }))
+      setCtf((prev) => {
+        const duration = prev.breachDurationMs ?? Math.max(0, now - (prev.level1StartedAt ?? now))
+        return {
+          ...prev,
+          securityLevel: 2,
+          level1StartedAt: prev.level1StartedAt ?? now,
+          breachDurationMs: duration,
+          auditTrail: [
+            ...prev.auditTrail.slice(-29),
+            createAuditEntry(
+              'BREACH',
+              'sudo su -> MUTHUR#',
+              'Autenticação SHA-256 confirmada — privilégios ROOT liberados (Security Leaked)',
+              now,
+            ),
+          ],
+        }
+      })
       sfx.play('alert')
       return true
     },
@@ -427,6 +557,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
         challengeHash: ctf.challengeHash,
         level1StartedAt: ctf.level1StartedAt,
         breachDurationMs: ctf.breachDurationMs,
+        auditTrail: ctf.auditTrail,
+        recordAuditEvent,
         recordDecodedText,
         registerDigChallenge,
         verifyEscalationPassword,

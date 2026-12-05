@@ -2,6 +2,16 @@
 
 export type SecurityLevel = 0 | 1 | 2
 
+export type AuditStage = 'RECON' | 'DECODE' | 'LEVEL' | 'DNS' | 'AUTH' | 'BREACH'
+
+export interface AuditTrailEvent {
+  id: string
+  timestamp: number
+  stage: AuditStage
+  command: string
+  detail: string
+}
+
 export interface CtfClueLog {
   id: 'dig' | 'into' | 'target'
   plain: string
@@ -267,7 +277,7 @@ export function runFakeDig(rawArgs: string[]): DigResult {
     return { output: 'usage: dig [@global-server] [domain] [q-type] [+opt...]' }
   }
 
-  const isCtfTarget = target === '_cf.rodrigo.is-a.dev' || target === 'rodrigo.is-a.dev'
+  const isCtfTarget = target === '_cf.rodrigo.is-a.dev'
 
   if (!isCtfTarget) {
     const randomIp = generateRandomIps(1)[0]

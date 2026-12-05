@@ -137,6 +137,32 @@ export function buildBreachShareText(hackerName: string, breachDurationMs: numbe
   ].join('\n')
 }
 
+export function buildTwitterShareUrl(hackerName: string, breachDurationMs: number | null): string {
+  const displayName = hackerName.trim() || 'Um operador anônimo'
+  const timeStr = formatElapsedTimer(breachDurationMs ?? 0)
+  const rank = getBreachRank(breachDurationMs)
+  const text = `💀 SYSTEM BREACHED! ${displayName} invadiu o terminal MU-TH-UR 6000 de @rodrigocnascimento em ${timeStr} (Rank ${rank.grade} — ${rank.title})!\n\nLogs Base64 -> DNS OSINT -> sudo su -> MUTHUR# 🔓\n\nTente bater esse tempo:`
+  const params = new URLSearchParams({
+    text,
+    url: 'https://rodrigo.is-a.dev',
+  })
+  return `https://twitter.com/intent/tweet?${params.toString()}`
+}
+
+export function buildFacebookShareUrl(hackerName: string, breachDurationMs: number | null): string {
+  const text = buildBreachShareText(hackerName, breachDurationMs)
+  const params = new URLSearchParams({
+    u: 'https://rodrigo.is-a.dev',
+    quote: text,
+  })
+  return `https://www.facebook.com/sharer/sharer.php?${params.toString()}`
+}
+
+export function buildInstagramCaption(hackerName: string, breachDurationMs: number | null): string {
+  const base = buildBreachShareText(hackerName, breachDurationMs)
+  return `${base}\n\n#OSINT #CTF #CyberSecurity #Linux #Terminal #Dev`
+}
+
 export async function svgStringToPngBlob(svgString: string, scale = 2): Promise<Blob | null> {
   if (typeof window === 'undefined') return null
   const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' })
