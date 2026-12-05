@@ -141,13 +141,13 @@ export const CURATED_PROJECTS: CuratedProject[] = [
     slug: 'zshellcheck',
     name: 'zshellcheck',
     category: 'CLI / AST',
-    language: 'Go',
+    language: 'Python',
     tagline: 'Linter estático e verificação sintática especializada para scripts Zsh',
     description:
-      'Analisa scripts Zsh, opções, hooks e expansões específicas que linters POSIX tradicionais ignoram, trazendo confiabilidade a dotfiles e scripts operacionais.',
-    installCommand: 'go install github.com/rodrigocnascimento/zshellcheck@latest',
+      'Ferramenta em Python que analisa scripts Zsh, opções, hooks e expansões específicas que linters POSIX tradicionais ignoram, trazendo confiabilidade a dotfiles e scripts operacionais.',
+    installCommand: 'https://github.com/rodrigocnascimento/zshellcheck',
     repoUrl: 'https://github.com/rodrigocnascimento/zshellcheck',
-    highlights: ['Zsh Native Rules', 'Fast AST Scan', 'Zero Runtime Deps'],
+    highlights: ['Python', 'Zsh Native Rules', 'Static Analysis'],
   },
   {
     slug: 'cf-tunnels',

@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { sfx, type SfxKind } from '~/lib/sfx'
+import { sfx, type CatVoice, type SfxKind } from '~/lib/sfx'
 
 export type VimMode = 'NORMAL' | 'INSERT'
 
@@ -14,6 +14,7 @@ interface UiContextValue {
   sfxEnabled: boolean
   toggleSfx: () => void
   playSfx: (kind?: SfxKind) => void
+  playCatMeow: (voice: CatVoice) => void
   catsActive: boolean
   summonCats: () => boolean
   dismissCats: () => void
@@ -21,6 +22,11 @@ interface UiContextValue {
   openMuthur: () => void
   closeMuthur: () => void
   vimMode: VimMode
+  shellMinimized: boolean
+  setShellMinimized: (minimized: boolean) => void
+  toggleShellMinimized: () => void
+  shellHeightPx: number | null
+  setShellHeightPx: (px: number | null) => void
 }
 
 const UiContext = createContext<UiContextValue | null>(null)
@@ -33,15 +39,29 @@ function isEditableElement(el: EventTarget | null): boolean {
 }
 
 export function UiProvider({ children }: { children: ReactNode }) {
-  // Always initialize deterministic SSR defaults, then hydrate client preferences
+  // Deterministic SSR initial state to guarantee zero hydration mismatch
   const [sfxEnabled, setSfxEnabled] = useState(false)
   const [catsActive, setCatsActive] = useState(false)
   const [muthurOpen, setMuthurOpen] = useState(false)
   const [vimMode, setVimMode] = useState<VimMode>('NORMAL')
+  const [shellMinimized, setShellMinimized] = useState(false)
+  const [shellHeightPx, setShellHeightPx] = useState<number | null>(null)
 
   useEffect(() => {
     setSfxEnabled(sfx.isEnabled())
   }, [])
+
+  // Sync CSS custom property --shell-dock-height so cats & shell stay locked in step
+  useEffect(() => {
+    const root = document.documentElement
+    if (shellMinimized) {
+      root.style.setProperty('--shell-dock-height', '0px')
+    } else if (shellHeightPx !== null) {
+      root.style.setProperty('--shell-dock-height', `${Math.round(shellHeightPx)}px`)
+    } else {
+      root.style.setProperty('--shell-dock-height', 'max(20vh, 180px)')
+    }
+  }, [shellMinimized, shellHeightPx])
 
   useEffect(() => {
     const handleFocusIn = (e: FocusEvent) => {
@@ -77,6 +97,10 @@ export function UiProvider({ children }: { children: ReactNode }) {
     sfx.play(kind)
   }, [])
 
+  const playCatMeow = useCallback((voice: CatVoice) => {
+    sfx.playMeow(voice)
+  }, [])
+
   const summonCats = useCallback(() => {
     let nextState = true
     setCatsActive((prev) => {
@@ -101,12 +125,18 @@ export function UiProvider({ children }: { children: ReactNode }) {
     sfx.play('click')
   }, [])
 
+  const toggleShellMinimized = useCallback(() => {
+    setShellMinimized((prev) => !prev)
+    sfx.play('tab')
+  }, [])
+
   return (
     <UiContext.Provider
       value={{
         sfxEnabled,
         toggleSfx,
         playSfx,
+        playCatMeow,
         catsActive,
         summonCats,
         dismissCats,
@@ -114,6 +144,11 @@ export function UiProvider({ children }: { children: ReactNode }) {
         openMuthur,
         closeMuthur,
         vimMode,
+        shellMinimized,
+        setShellMinimized,
+        toggleShellMinimized,
+        shellHeightPx,
+        setShellHeightPx,
       }}
     >
       {children}

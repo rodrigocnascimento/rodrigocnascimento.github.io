@@ -296,12 +296,24 @@ function SystemsPage() {
                   </div>
                 </div>
 
-                {/* Copyable Install Command */}
+                {/* Copyable Install Command or Repo Link */}
                 <div className="mt-4 flex items-center justify-between gap-2 border border-surface0 bg-crust px-3 py-2 font-mono text-[11px]">
-                  <code className="min-w-0 flex-1 truncate text-phosphor">
-                    <span className="mr-1.5 select-none text-overlay1">$</span>
-                    {project.installCommand}
-                  </code>
+                  {project.installCommand.startsWith('http') ? (
+                    <a
+                      href={project.installCommand}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      onClick={() => playSfx('click')}
+                      className="min-w-0 flex-1 truncate text-cyan underline decoration-cyan/40 underline-offset-2 transition hover:text-amber hover:decoration-amber"
+                    >
+                      {project.installCommand}
+                    </a>
+                  ) : (
+                    <code className="min-w-0 flex-1 truncate text-phosphor">
+                      <span className="mr-1.5 select-none text-overlay1">$</span>
+                      {project.installCommand}
+                    </code>
+                  )}
                   <button
                     type="button"
                     onClick={() => void handleCopyInstall(project.slug, project.installCommand)}

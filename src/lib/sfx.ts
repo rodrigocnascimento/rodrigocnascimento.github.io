@@ -1,7 +1,8 @@
 // Native Web Audio API synthesizer — zero external MP3/WAV assets.
-// Simulates a crisp, low-force tactile mechanical key switch (<40g Silakka54 vibe).
+// Simulates tactile mechanical key switches (<40g Silakka54 vibe) and 4 distinct cat meows.
 
 export type SfxKind = 'click' | 'tab' | 'command' | 'success' | 'error' | 'alert'
+export type CatVoice = 'loro' | 'loki' | 'efigenia' | 'margo'
 
 const STORAGE_KEY = 'rodrigo.tui.sfx'
 
@@ -90,6 +91,173 @@ class MechanicalAudioEngine {
     }
   }
 
+  /**
+   * Direct user click on a cat always synthesizes that cat's unique vocal contour
+   * (formant-filtered pitch glide + subtle vibrato), regardless of keyboard SFX toggle.
+   */
+  public playMeow(voice: CatVoice): void {
+    const ctx = this.getContext()
+    if (!ctx) return
+    const now = ctx.currentTime
+
+    try {
+      switch (voice) {
+        case 'loro':
+          // Deep, warm relaxed baritone meow ("mrrrow~")
+          this.synthMeowContour(ctx, now, {
+            startFreq: 310,
+            peakFreq: 420,
+            endFreq: 255,
+            peakRatio: 0.38,
+            duration: 0.54,
+            formantStart: 620,
+            formantPeak: 1150,
+            formantEnd: 520,
+            vibratoRate: 5.5,
+            vibratoDepth: 8,
+            gain: 0.13,
+            wave: 'sawtooth',
+          })
+          break
+
+        case 'loki':
+          // Playful mischievous trill-chirp followed by a snappy meow ("prrp-miau!")
+          this.synthMeowContour(ctx, now, {
+            startFreq: 520,
+            peakFreq: 760,
+            endFreq: 690,
+            peakRatio: 0.6,
+            duration: 0.13,
+            formantStart: 950,
+            formantPeak: 1850,
+            formantEnd: 1400,
+            vibratoRate: 24,
+            vibratoDepth: 28,
+            gain: 0.11,
+            wave: 'triangle',
+          })
+          this.synthMeowContour(ctx, now + 0.15, {
+            startFreq: 640,
+            peakFreq: 860,
+            endFreq: 510,
+            peakRatio: 0.32,
+            duration: 0.3,
+            formantStart: 1050,
+            formantPeak: 2100,
+            formantEnd: 880,
+            vibratoRate: 7,
+            vibratoDepth: 12,
+            gain: 0.12,
+            wave: 'sawtooth',
+          })
+          break
+
+        case 'efigenia':
+          // Regal, expressive melodic alto meow ("miaaau~")
+          this.synthMeowContour(ctx, now, {
+            startFreq: 450,
+            peakFreq: 660,
+            endFreq: 410,
+            peakRatio: 0.42,
+            duration: 0.6,
+            formantStart: 850,
+            formantPeak: 1750,
+            formantEnd: 740,
+            vibratoRate: 6.2,
+            vibratoDepth: 14,
+            gain: 0.12,
+            wave: 'sawtooth',
+          })
+          break
+
+        case 'margo':
+          // Sweet, bright high-pitched tiny meow ("mew!")
+          this.synthMeowContour(ctx, now, {
+            startFreq: 740,
+            peakFreq: 1020,
+            endFreq: 710,
+            peakRatio: 0.36,
+            duration: 0.33,
+            formantStart: 1350,
+            formantPeak: 2550,
+            formantEnd: 1200,
+            vibratoRate: 8,
+            vibratoDepth: 10,
+            gain: 0.11,
+            wave: 'triangle',
+          })
+          break
+      }
+    } catch {
+      // Never throw on audio synthesis issues
+    }
+  }
+
+  private synthMeowContour(
+    ctx: AudioContext,
+    startTime: number,
+    opts: {
+      startFreq: number
+      peakFreq: number
+      endFreq: number
+      peakRatio: number
+      duration: number
+      formantStart: number
+      formantPeak: number
+      formantEnd: number
+      vibratoRate: number
+      vibratoDepth: number
+      gain: number
+      wave: OscillatorType
+    },
+  ): void {
+    const peakTime = startTime + opts.duration * opts.peakRatio
+    const endTime = startTime + opts.duration
+
+    const osc = ctx.createOscillator()
+    osc.type = opts.wave
+    osc.frequency.setValueAtTime(opts.startFreq, startTime)
+    osc.frequency.exponentialRampToValueAtTime(opts.peakFreq, peakTime)
+    osc.frequency.exponentialRampToValueAtTime(opts.endFreq, endTime)
+
+    // Subtle vocal vibrato
+    const lfo = ctx.createOscillator()
+    const lfoGain = ctx.createGain()
+    lfo.type = 'sine'
+    lfo.frequency.setValueAtTime(opts.vibratoRate, startTime)
+    lfoGain.gain.setValueAtTime(opts.vibratoDepth, startTime)
+    lfo.connect(lfoGain)
+    lfoGain.connect(osc.frequency)
+
+    // Vocal tract formant bandpass + gentle lowpass softener
+    const formant = ctx.createBiquadFilter()
+    formant.type = 'bandpass'
+    formant.Q.setValueAtTime(3.2, startTime)
+    formant.frequency.setValueAtTime(opts.formantStart, startTime)
+    formant.frequency.exponentialRampToValueAtTime(opts.formantPeak, peakTime)
+    formant.frequency.exponentialRampToValueAtTime(opts.formantEnd, endTime)
+
+    const soften = ctx.createBiquadFilter()
+    soften.type = 'lowpass'
+    soften.frequency.setValueAtTime(3400, startTime)
+
+    const amp = ctx.createGain()
+    amp.gain.setValueAtTime(0.0001, startTime)
+    amp.gain.linearRampToValueAtTime(opts.gain, startTime + Math.min(0.045, opts.duration * 0.2))
+    amp.gain.setValueAtTime(opts.gain * 0.85, peakTime)
+    amp.gain.exponentialRampToValueAtTime(0.0008, endTime)
+
+    osc.connect(formant)
+    formant.connect(soften)
+    soften.connect(amp)
+    amp.connect(ctx.destination)
+
+    osc.start(startTime)
+    lfo.start(startTime)
+    osc.stop(endTime + 0.02)
+    lfo.stop(endTime + 0.02)
+  }
+
   private synthKeyClick(
     ctx: AudioContext,
     startTime: number,
@@ -97,7 +265,6 @@ class MechanicalAudioEngine {
     duration: number,
     gainPeak: number,
   ): void {
-    // Filtered noise transient simulating tactile bump + bottom-out thock
     const bufferSize = Math.max(1, Math.floor(ctx.sampleRate * duration))
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate)
     const data = buffer.getChannelData(0)
@@ -125,7 +292,6 @@ class MechanicalAudioEngine {
     noise.start(startTime)
     noise.stop(startTime + duration)
 
-    // Subtle low body thock
     this.synthTone(ctx, startTime, 210, 95, 0.025, gainPeak * 0.65, 'sine')
   }
 

@@ -1,6 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { CornerDownLeft, Terminal as TerminalIcon } from 'lucide-react'
+import { ChevronDown, CornerDownLeft, GripHorizontal, Terminal as TerminalIcon } from 'lucide-react'
 import { useUi } from '~/context/ui-context'
 import {
   fetchDevToArticles,
@@ -226,15 +234,24 @@ function renderTextWithLinks(text: string) {
 
 export function InteractiveShell() {
   const navigate = useNavigate()
-  const { playSfx, summonCats, openMuthur } = useUi()
+  const {
+    playSfx,
+    summonCats,
+    openMuthur,
+    shellMinimized,
+    toggleShellMinimized,
+    setShellHeightPx,
+  } = useUi()
 
   const [history, setHistory] = useState<TerminalEntry[]>(INITIAL_HISTORY)
   const [input, setInput] = useState('')
   const [commandHistory, setCommandHistory] = useState<string[]>([])
   const [historyCursor, setHistoryCursor] = useState<number>(-1)
   const [isBusy, setIsBusy] = useState(false)
+  const [isResizing, setIsResizing] = useState(false)
 
   const nextIdRef = useRef(INITIAL_HISTORY.length + 1)
+  const shellRef = useRef<HTMLElement | null>(null)
   const outputRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
@@ -668,23 +685,90 @@ export function InteractiveShell() {
     }
   }
 
+  const handleResizePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+
+    const startY = e.clientY
+    const startHeight =
+      shellRef.current?.getBoundingClientRect().height ?? Math.max(window.innerHeight * 0.2, 180)
+    setIsResizing(true)
+
+    const prevCursor = document.body.style.cursor
+    const prevUserSelect = document.body.style.userSelect
+    document.body.style.cursor = 'ns-resize'
+    document.body.style.userSelect = 'none'
+
+    const handleMove = (moveEvent: PointerEvent) => {
+      const delta = startY - moveEvent.clientY
+      const minHeight = 130
+      const maxHeight = Math.max(260, Math.floor(window.innerHeight * 0.82))
+      const clamped = Math.min(maxHeight, Math.max(minHeight, startHeight + delta))
+      setShellHeightPx(clamped)
+    }
+
+    const handleUp = () => {
+      setIsResizing(false)
+      document.body.style.cursor = prevCursor
+      document.body.style.userSelect = prevUserSelect
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('pointerup', handleUp)
+      window.removeEventListener('pointercancel', handleUp)
+    }
+
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('pointerup', handleUp)
+    window.addEventListener('pointercancel', handleUp)
+  }
+
   const handleContainerClick = () => {
     const selection = window.getSelection()
     if (selection && selection.toString().length > 0) return
     inputRef.current?.focus()
   }
 
+  if (shellMinimized) {
+    return null
+  }
+
   return (
     <section
+      ref={shellRef}
       aria-label="Interactive Zsh Shell"
       onClick={handleContainerClick}
       style={{ height: 'var(--shell-dock-height)' }}
-      className="fixed inset-x-0 bottom-9 z-30 flex w-full cursor-text flex-col overflow-hidden border-t border-surface0 bg-crust/98 shadow-[0_-8px_28px_rgba(0,0,0,0.45)] backdrop-blur-md"
+      className="fixed inset-x-0 bottom-9 z-[35] flex w-full cursor-text flex-col overflow-hidden border-t border-surface0 bg-crust/98 shadow-[0_-10px_32px_rgba(0,0,0,0.58)] backdrop-blur-md"
     >
-      {/* Pane Title Bar + Quick Chips Row */}
+      {/* Interactive Top Drag-to-Resize Handle */}
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Arraste para redimensionar a altura do terminal"
+        title="Arraste para cima/baixo para redimensionar (duplo clique restaura 20%)"
+        onPointerDown={handleResizePointerDown}
+        onDoubleClick={(e) => {
+          e.stopPropagation()
+          playSfx('click')
+          setShellHeightPx(null)
+        }}
+        onClick={(e) => e.stopPropagation()}
+        className={`group flex h-2.5 w-full shrink-0 cursor-ns-resize items-center justify-center transition ${
+          isResizing
+            ? 'bg-amber/25'
+            : 'bg-mantle/90 hover:bg-amber/15'
+        }`}
+      >
+        <GripHorizontal
+          className={`h-3 w-4 transition ${
+            isResizing ? 'text-amber' : 'text-surface2 group-hover:text-amber'
+          }`}
+        />
+      </div>
+
+      {/* Pane Title Bar + Quick Chips + Minimize Button */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-surface0 bg-mantle px-3 py-1 font-mono text-[11px] sm:px-4"
+        className="flex shrink-0 items-center justify-between gap-2 border-b border-surface0 bg-mantle px-3 py-1 font-mono text-[11px] sm:px-4"
       >
         <div className="flex shrink-0 items-center gap-2 text-text">
           <TerminalIcon className="h-3.5 w-3.5 text-amber" />
@@ -695,7 +779,7 @@ export function InteractiveShell() {
         </div>
 
         {/* Quick-Access Command Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5 overflow-x-auto">
           <span className="hidden text-[10px] tracking-wider text-overlay1 uppercase md:inline">
             quick:
           </span>
@@ -713,6 +797,18 @@ export function InteractiveShell() {
             </button>
           ))}
         </div>
+
+        {/* Minimize Shell Button */}
+        <button
+          type="button"
+          onClick={toggleShellMinimized}
+          title="Minimizar shell"
+          aria-label="Minimizar shell"
+          className="flex shrink-0 cursor-pointer items-center gap-1 border border-surface0 bg-panel px-2 py-0.5 font-mono text-[10px] text-subtext0 transition hover:border-amber hover:text-amber"
+        >
+          <ChevronDown className="h-3 w-3" />
+          <span className="hidden sm:inline">MIN</span>
+        </button>
       </div>
 
       {/* Terminal Output Scrollback */}

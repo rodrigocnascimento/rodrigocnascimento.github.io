@@ -1,6 +1,15 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
-import { GitBranch, Terminal, Volume2, VolumeX, Cat, Shield } from 'lucide-react'
+import {
+  Cat,
+  ChevronDown,
+  ChevronUp,
+  GitBranch,
+  Shield,
+  Terminal,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
 import { useUi } from '~/context/ui-context'
 import { CatsParade } from './CatsParade'
 import { InteractiveShell } from './InteractiveShell'
@@ -31,8 +40,18 @@ function isInputFocused(target: EventTarget | null): boolean {
 export function TuiShellLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const { sfxEnabled, toggleSfx, playSfx, vimMode, catsActive, dismissCats, muthurOpen, openMuthur } =
-    useUi()
+  const {
+    sfxEnabled,
+    toggleSfx,
+    playSfx,
+    vimMode,
+    catsActive,
+    dismissCats,
+    muthurOpen,
+    openMuthur,
+    shellMinimized,
+    toggleShellMinimized,
+  } = useUi()
 
   // Global keyboard shortcuts: 1-5 to switch routes, j/k for Vim smooth scroll
   useEffect(() => {
@@ -75,11 +94,12 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
 
   return (
     <div
-      className="flex min-h-screen flex-col"
-      style={{ paddingBottom: 'calc(var(--tmux-bar-height) + var(--shell-dock-height) + 1rem)' }}
+      className={`flex min-h-screen flex-col ${
+        shellMinimized ? 'pb-14' : 'pb-[calc(max(20vh,180px)+3.5rem)]'
+      }`}
     >
       {/* Top TUI Header Bar */}
-      <header className="sticky top-0 z-30 border-b border-surface0 bg-crust/95 backdrop-blur-md">
+      <header className="sticky top-0 z-20 border-b border-surface0 bg-crust/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           {/* Left: Session Prompt */}
           <div className="flex min-w-0 items-center gap-2.5 font-mono text-xs">
@@ -187,13 +207,13 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
       {/* MU-TH-UR 6000 Fullscreen Overlay */}
       <MuthurOverlay />
 
-      {/* Fixed Bottom Tmux / Lualine Status Bar */}
+      {/* Fixed Bottom Tmux / Lualine Status Bar (full-bleed edge-to-edge) */}
       <footer
         aria-label="Tmux status bar"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-surface0 bg-crust/98 font-mono text-[11px] backdrop-blur-md"
+        className="fixed inset-x-0 bottom-0 z-40 w-full border-t border-surface0 bg-crust/98 font-mono text-[11px] backdrop-blur-md"
       >
-        <div className="mx-auto flex h-9 max-w-7xl items-stretch justify-between overflow-x-auto">
-          {/* Left segments: Mode + Branch */}
+        <div className="flex h-9 w-full items-stretch justify-between overflow-x-auto">
+          {/* Far Left: Vim Mode + Git Branch */}
           <div className="flex shrink-0 items-stretch">
             <div
               className={`flex items-center px-3 font-bold tracking-wider ${
@@ -210,7 +230,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          {/* Center segments: Numbered Tmux Tabs */}
+          {/* Center: Numbered Tmux Tabs */}
           <nav
             aria-label="Tmux window tabs"
             className="flex flex-1 items-center gap-1 overflow-x-auto px-2 sm:justify-center"
@@ -235,15 +255,35 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          {/* Right segments: Vim Keybind Hints */}
-          <div className="hidden shrink-0 items-center gap-3 border-l border-surface0 bg-mantle px-3 text-overlay1 lg:flex">
-            <span>
-              <kbd className="text-text">1-5</kbd> tabs
-            </span>
-            <span>
-              <kbd className="text-text">j/k</kbd> scroll
-            </span>
-            <span className="text-phosphor">rodrigo.is-a.dev</span>
+          {/* Far Right: Shell Toggle + Vim Keybind Hints */}
+          <div className="flex shrink-0 items-stretch border-l border-surface0 bg-mantle">
+            <button
+              type="button"
+              onClick={toggleShellMinimized}
+              title={shellMinimized ? 'Restaurar terminal zsh' : 'Minimizar terminal zsh'}
+              className={`flex cursor-pointer items-center gap-1 border-r border-surface0 px-2.5 text-[11px] transition ${
+                shellMinimized
+                  ? 'bg-amber/15 font-semibold text-amber hover:bg-amber hover:text-crust'
+                  : 'text-subtext0 hover:bg-panel hover:text-text'
+              }`}
+            >
+              {shellMinimized ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+              <span>zsh</span>
+            </button>
+
+            <div className="hidden items-center gap-3 px-3 text-overlay1 lg:flex">
+              <span>
+                <kbd className="text-text">1-5</kbd> tabs
+              </span>
+              <span>
+                <kbd className="text-text">j/k</kbd> scroll
+              </span>
+              <span className="text-phosphor">rodrigo.is-a.dev</span>
+            </div>
           </div>
         </div>
       </footer>
