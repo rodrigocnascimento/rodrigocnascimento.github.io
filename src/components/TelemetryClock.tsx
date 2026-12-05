@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Activity, Coffee, Cpu, Keyboard, MapPin, ShieldCheck } from 'lucide-react'
+import { Activity, Coffee, Cpu, Keyboard, MapPin, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { useUi } from '~/context/ui-context'
 import { PROFILE } from '~/lib/data'
 
 function formatBelemTime(date: Date): { clock: string; dateStr: string } {
@@ -22,6 +23,9 @@ function formatBelemTime(date: Date): { clock: string; dateStr: string } {
 }
 
 export function TelemetryPanel() {
+  const { securityLevel } = useUi()
+  const isLeaked = securityLevel === 2
+
   // Deterministic SSR initial state to guarantee zero hydration mismatch
   const [timeDisplay, setTimeDisplay] = useState<{ clock: string; dateStr: string }>({
     clock: '--:--:--',
@@ -40,11 +44,20 @@ export function TelemetryPanel() {
       {/* Identity Header Pane */}
       <div className="tmux-pane relative overflow-hidden p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between border-b border-surface0 pb-2.5 font-mono text-[11px]">
-          <span className="flex items-center gap-2 text-phosphor">
-            <span className="animate-telemetry-pulse inline-block h-2 w-2 rounded-full bg-phosphor" />
-            SYS.TELEMETRY // LIVE
+          {isLeaked ? (
+            <span className="animate-breach-glitch flex items-center gap-2 font-semibold text-red">
+              <span className="animate-telemetry-pulse inline-block h-2 w-2 rounded-full bg-red" />
+              SYS.TELEMETRY // SECURITY LEAKED
+            </span>
+          ) : (
+            <span className="flex items-center gap-2 text-phosphor">
+              <span className="animate-telemetry-pulse inline-block h-2 w-2 rounded-full bg-phosphor" />
+              SYS.TELEMETRY // LIVE
+            </span>
+          )}
+          <span className={isLeaked ? 'text-red' : 'text-overlay1'}>
+            NODE: {isLeaked ? 'MUTHUR-6000' : PROFILE.host}
           </span>
-          <span className="text-overlay1">NODE: {PROFILE.host}</span>
         </div>
 
         <div className="mb-4">
@@ -191,9 +204,15 @@ export function TelemetryPanel() {
           </div>
           <div className="flex items-center justify-between pt-0.5">
             <span className="text-overlay1">SECURITY</span>
-            <span className="flex items-center gap-1 text-cyan">
-              <ShieldCheck className="h-3.5 w-3.5" /> Zero Secrets / Public APIs
-            </span>
+            {isLeaked ? (
+              <span className="flex items-center gap-1 font-semibold text-red">
+                <ShieldAlert className="h-3.5 w-3.5" /> BREACHED // ROOT EXPOSED
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 text-cyan">
+                <ShieldCheck className="h-3.5 w-3.5" /> Zero Secrets / Public APIs
+              </span>
+            )}
           </div>
         </div>
       </div>

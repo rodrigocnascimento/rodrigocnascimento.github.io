@@ -214,3 +214,42 @@
 .muthur-flicker {
   animation: muthur-flicker 6s infinite;
 }
+
+/* Compromised / Breached CRT Overlay & Atmosphere (Security Leaked) */
+.muthur-breach-crt {
+  background: radial-gradient(ellipse at center, #26050b 0%, #120206 66%, #080103 100%);
+  color: #ff4d6d;
+  text-shadow: 0 0 10px rgba(255, 77, 109, 0.55);
+}
+
+html[data-breached="true"] body {
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(243, 139, 168, 0.09), transparent 38%),
+    radial-gradient(circle at 88% 14%, rgba(250, 179, 135, 0.06), transparent 34%),
+    linear-gradient(rgba(243, 139, 168, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(243, 139, 168, 0.14) 1px, transparent 1px);
+}
+
+html[data-breached="true"] .tmux-pane {
+  border-color: rgba(243, 139, 168, 0.34);
+  box-shadow: inset 0 1px 0 rgba(243, 139, 168, 0.08);
+}
+
+@keyframes breach-glitch {
+  0%, 92%, 100% {
+    transform: translate(0, 0);
+  }
+  94% {
+    transform: translate(-1.5px, 0.5px);
+  }
+  96% {
+    transform: translate(1.5px, -0.5px);
+  }
+  98% {
+    transform: translate(-1px, 0);
+  }
+}
+
+.animate-breach-glitch {
+  animation: breach-glitch 3.6s infinite;
+}

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ArticlesRouteImport } from './routes/articles'
 import { Route as HomelabRouteImport } from './routes/homelab'
 import { Route as PingRouteImport } from './routes/ping'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SystemsRouteImport } from './routes/systems'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +36,11 @@ const PingRoute = PingRouteImport.update({
   path: '/ping',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SystemsRoute = SystemsRouteImport.update({
   id: '/systems',
   path: '/systems',
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   '/articles': typeof ArticlesRoute
   '/homelab': typeof HomelabRoute
   '/ping': typeof PingRoute
+  '/settings': typeof SettingsRoute
   '/systems': typeof SystemsRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/articles': typeof ArticlesRoute
   '/homelab': typeof HomelabRoute
   '/ping': typeof PingRoute
+  '/settings': typeof SettingsRoute
   '/systems': typeof SystemsRoute
 }
 export interface FileRoutesById {
@@ -61,14 +69,22 @@ export interface FileRoutesById {
   '/articles': typeof ArticlesRoute
   '/homelab': typeof HomelabRoute
   '/ping': typeof PingRoute
+  '/settings': typeof SettingsRoute
   '/systems': typeof SystemsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/articles' | '/homelab' | '/ping' | '/systems'
+  fullPaths: '/' | '/articles' | '/homelab' | '/ping' | '/settings' | '/systems'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/articles' | '/homelab' | '/ping' | '/systems'
-  id: '__root__' | '/' | '/articles' | '/homelab' | '/ping' | '/systems'
+  to: '/' | '/articles' | '/homelab' | '/ping' | '/settings' | '/systems'
+  id:
+    | '__root__'
+    | '/'
+    | '/articles'
+    | '/homelab'
+    | '/ping'
+    | '/settings'
+    | '/systems'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,6 +92,7 @@ export interface RootRouteChildren {
   ArticlesRoute: typeof ArticlesRoute
   HomelabRoute: typeof HomelabRoute
   PingRoute: typeof PingRoute
+  SettingsRoute: typeof SettingsRoute
   SystemsRoute: typeof SystemsRoute
 }
 
@@ -109,6 +126,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/systems': {
       id: '/systems'
       path: '/systems'
@@ -124,6 +148,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArticlesRoute: ArticlesRoute,
   HomelabRoute: HomelabRoute,
   PingRoute: PingRoute,
+  SettingsRoute: SettingsRoute,
   SystemsRoute: SystemsRoute,
 }
 export const routeTree = rootRouteImport

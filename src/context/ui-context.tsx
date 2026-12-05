@@ -6,9 +6,35 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { CTF_CLUES, sha256Hex, type SecurityLevel } from '~/lib/ctf'
 import { sfx, type CatVoice, type SfxKind } from '~/lib/sfx'
 
 export type VimMode = 'NORMAL' | 'INSERT'
+
+const CTF_STORAGE_KEY = 'rodrigo.ctf.state.v1'
+
+interface PersistedCtfState {
+  securityLevel: SecurityLevel
+  decodedClues: string[]
+  challengeHash: string | null
+  level1StartedAt: number | null
+  breachDurationMs: number | null
+}
+
+const DEFAULT_CTF_STATE: PersistedCtfState = {
+  securityLevel: 0,
+  decodedClues: [],
+  challengeHash: null,
+  level1StartedAt: null,
+  breachDurationMs: null,
+}
+
+export interface ClueDecodeOutcome {
+  matchedClue?: string
+  newlyDecoded: boolean
+  promotedToLevel1: boolean
+  decodedCount: number
+}
 
 interface UiContextValue {
   sfxEnabled: boolean
@@ -27,6 +53,16 @@ interface UiContextValue {
   toggleShellMinimized: () => void
   shellHeightPx: number | null
   setShellHeightPx: (px: number | null) => void
+  // OSINT CTF State
+  securityLevel: SecurityLevel
+  decodedClues: string[]
+  challengeHash: string | null
+  level1StartedAt: number | null
+  breachDurationMs: number | null
+  recordDecodedText: (decodedText: string) => ClueDecodeOutcome
+  registerDigChallenge: (tokenPlain: string) => Promise<{ promotedToLevel1: boolean }>
+  verifyEscalationPassword: (candidate: string) => Promise<boolean>
+  resetCtf: () => void
 }
 
 const UiContext = createContext<UiContextValue | null>(null)
@@ -38,6 +74,37 @@ function isEditableElement(el: EventTarget | null): boolean {
   return el.isContentEditable
 }
 
+function readPersistedCtf(): PersistedCtfState {
+  if (typeof window === 'undefined') return DEFAULT_CTF_STATE
+  try {
+    const raw = window.localStorage.getItem(CTF_STORAGE_KEY)
+    if (!raw) return DEFAULT_CTF_STATE
+    const parsed = JSON.parse(raw) as Partial<PersistedCtfState>
+    const lvl = parsed.securityLevel === 2 ? 2 : parsed.securityLevel === 1 ? 1 : 0
+    return {
+      securityLevel: lvl,
+      decodedClues: Array.isArray(parsed.decodedClues)
+        ? parsed.decodedClues.filter((x): x is string => typeof x === 'string')
+        : [],
+      challengeHash: typeof parsed.challengeHash === 'string' ? parsed.challengeHash : null,
+      level1StartedAt: typeof parsed.level1StartedAt === 'number' ? parsed.level1StartedAt : null,
+      breachDurationMs:
+        typeof parsed.breachDurationMs === 'number' ? parsed.breachDurationMs : null,
+    }
+  } catch {
+    return DEFAULT_CTF_STATE
+  }
+}
+
+function persistCtf(state: PersistedCtfState): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(CTF_STORAGE_KEY, JSON.stringify(state))
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function UiProvider({ children }: { children: ReactNode }) {
   // Deterministic SSR initial state to guarantee zero hydration mismatch
   const [sfxEnabled, setSfxEnabled] = useState(false)
@@ -46,10 +113,29 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [vimMode, setVimMode] = useState<VimMode>('NORMAL')
   const [shellMinimized, setShellMinimized] = useState(false)
   const [shellHeightPx, setShellHeightPx] = useState<number | null>(null)
+  const [ctf, setCtf] = useState<PersistedCtfState>(DEFAULT_CTF_STATE)
+  const [hydrated, setHydrated] = useState(false)
 
   useEffect(() => {
     setSfxEnabled(sfx.isEnabled())
+    setCtf(readPersistedCtf())
+    setHydrated(true)
   }, [])
+
+  useEffect(() => {
+    if (!hydrated) return
+    persistCtf(ctf)
+  }, [ctf, hydrated])
+
+  // Sync breached visual attribute on <html> for global compromised styling
+  useEffect(() => {
+    const root = document.documentElement
+    if (ctf.securityLevel === 2) {
+      root.setAttribute('data-breached', 'true')
+    } else {
+      root.removeAttribute('data-breached')
+    }
+  }, [ctf.securityLevel])
 
   // Sync CSS custom property --shell-dock-height so cats & shell stay locked in step
   useEffect(() => {
@@ -130,6 +216,105 @@ export function UiProvider({ children }: { children: ReactNode }) {
     sfx.play('tab')
   }, [])
 
+  const recordDecodedText = useCallback(
+    (decodedText: string): ClueDecodeOutcome => {
+      const clean = decodedText.trim()
+      const matched = CTF_CLUES.find((c) => c.plain === clean)
+      if (!matched) {
+        return {
+          newlyDecoded: false,
+          promotedToLevel1: false,
+          decodedCount: ctf.decodedClues.length,
+        }
+      }
+
+      const alreadyHas = ctf.decodedClues.includes(matched.id)
+      const nextClues = alreadyHas ? ctf.decodedClues : [...ctf.decodedClues, matched.id]
+      const allDiscovered = CTF_CLUES.every((c) => nextClues.includes(c.id))
+      const promotedToLevel1 = allDiscovered && ctf.securityLevel === 0
+
+      if (!alreadyHas || promotedToLevel1) {
+        setCtf((prev) => {
+          const merged = prev.decodedClues.includes(matched.id)
+            ? prev.decodedClues
+            : [...prev.decodedClues, matched.id]
+          const ready = CTF_CLUES.every((c) => merged.includes(c.id))
+          const nextLevel: SecurityLevel = ready && prev.securityLevel === 0 ? 1 : prev.securityLevel
+          return {
+            ...prev,
+            decodedClues: merged,
+            securityLevel: nextLevel,
+            level1StartedAt:
+              nextLevel >= 1 && prev.level1StartedAt === null ? Date.now() : prev.level1StartedAt,
+          }
+        })
+      }
+
+      return {
+        matchedClue: matched.plain,
+        newlyDecoded: !alreadyHas,
+        promotedToLevel1,
+        decodedCount: nextClues.length,
+      }
+    },
+    [ctf.decodedClues, ctf.securityLevel],
+  )
+
+  const registerDigChallenge = useCallback(
+    async (tokenPlain: string): Promise<{ promotedToLevel1: boolean }> => {
+      const hash = await sha256Hex(tokenPlain)
+      let promotedToLevel1 = false
+
+      setCtf((prev) => {
+        const shouldPromote = prev.securityLevel === 0
+        if (shouldPromote) promotedToLevel1 = true
+        return {
+          ...prev,
+          challengeHash: hash,
+          securityLevel: shouldPromote ? 1 : prev.securityLevel,
+          level1StartedAt: prev.level1StartedAt ?? Date.now(),
+        }
+      })
+
+      return { promotedToLevel1 }
+    },
+    [],
+  )
+
+  const verifyEscalationPassword = useCallback(
+    async (candidate: string): Promise<boolean> => {
+      if (!ctf.challengeHash) return false
+      const candidateHash = await sha256Hex(candidate.trim())
+      if (candidateHash !== ctf.challengeHash) {
+        return false
+      }
+
+      const now = Date.now()
+      setCtf((prev) => ({
+        ...prev,
+        securityLevel: 2,
+        level1StartedAt: prev.level1StartedAt ?? now,
+        breachDurationMs:
+          prev.breachDurationMs ?? Math.max(0, now - (prev.level1StartedAt ?? now)),
+      }))
+      sfx.play('alert')
+      return true
+    },
+    [ctf.challengeHash],
+  )
+
+  const resetCtf = useCallback(() => {
+    setCtf(DEFAULT_CTF_STATE)
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem(CTF_STORAGE_KEY)
+      } catch {
+        // ignore
+      }
+    }
+    sfx.play('click')
+  }, [])
+
   return (
     <UiContext.Provider
       value={{
@@ -149,6 +334,15 @@ export function UiProvider({ children }: { children: ReactNode }) {
         toggleShellMinimized,
         shellHeightPx,
         setShellHeightPx,
+        securityLevel: ctf.securityLevel,
+        decodedClues: ctf.decodedClues,
+        challengeHash: ctf.challengeHash,
+        level1StartedAt: ctf.level1StartedAt,
+        breachDurationMs: ctf.breachDurationMs,
+        recordDecodedText,
+        registerDigChallenge,
+        verifyEscalationPassword,
+        resetCtf,
       }}
     >
       {children}

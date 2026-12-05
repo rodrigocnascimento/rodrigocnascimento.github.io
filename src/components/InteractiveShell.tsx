@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ChevronDown, CornerDownLeft, GripHorizontal, Terminal as TerminalIcon } from 'lucide-react'
+import { ChevronDown, CornerDownLeft, GripHorizontal, Skull, Terminal as TerminalIcon } from 'lucide-react'
 import { useUi } from '~/context/ui-context'
 import {
   fetchDevToArticles,
@@ -18,6 +18,13 @@ import {
   getCachedGistsSync,
   getCachedReposSync,
 } from '~/lib/api-cache'
+import {
+  ADMIN_HELP_TEXT,
+  BASE64_HELP_TEXT,
+  decodeBase64String,
+  runFakeDig,
+  SUDO_HELP_TEXT,
+} from '~/lib/ctf'
 import { CURATED_PROJECTS, PROFILE } from '~/lib/data'
 
 export type TerminalLineType =
@@ -36,21 +43,11 @@ export interface TerminalEntry {
   preserveLayout?: boolean
 }
 
-const QUICK_CHIPS = [
-  'help',
-  'top',
-  'repos',
-  'gists',
-  'articles',
-  'npx rodrigocnascimento',
-  'sudo summon cats',
-] as const
-
 const INITIAL_HISTORY: TerminalEntry[] = [
   {
     id: 1,
     type: 'system',
-    text: 'rodrigo.is-a.dev :: interactive zsh dock v2.1 (100% client-side) — digite "help", "top" ou clique nos chips.',
+    text: 'rodrigo.is-a.dev :: interactive zsh dock v2.2 (100% client-side) — digite "help", "top" ou clique nos chips.',
   },
 ]
 
@@ -64,15 +61,19 @@ const LINE_STYLE_MAP: Record<TerminalLineType, string> = {
   error: 'text-red',
 }
 
-/**
- * Uses pure ASCII (+ - |) so every glyph stays inside JetBrains Mono's native Latin
- * subset and aligns column-for-column on Windows, macOS, and Linux.
- */
 function buildAsciiCard(rows: string[]): string {
   const innerWidth = rows.reduce((max, row) => Math.max(max, row.length), 0)
   const border = `+${'-'.repeat(innerWidth + 4)}+`
   const body = rows.map((row) => `|  ${row.padEnd(innerWidth, ' ')}  |`)
   return [border, ...body, border].join('\n')
+}
+
+function stripOuterQuotes(value: string): string {
+  const s = value.trim()
+  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+    return s.slice(1, -1)
+  }
+  return s
 }
 
 interface NavigatorExtended extends Navigator {
@@ -192,7 +193,7 @@ function buildTopSnapshot(): string {
     cacheKeysCount = 0
   }
 
-  const langs = (nav.languages?.slice(0, 3).join(', ') || nav.language || 'N/A')
+  const langs = nav.languages?.slice(0, 3).join(', ') || nav.language || 'N/A'
 
   return [
     `top - ${nowStr} up ${uptimeFmt}, 1 tab, runtime: browser-sandbox (zero server)`,
@@ -241,7 +242,15 @@ export function InteractiveShell() {
     shellMinimized,
     toggleShellMinimized,
     setShellHeightPx,
+    securityLevel,
+    challengeHash,
+    recordDecodedText,
+    registerDigChallenge,
+    verifyEscalationPassword,
+    resetCtf,
   } = useUi()
+
+  const isLeaked = securityLevel === 2
 
   const [history, setHistory] = useState<TerminalEntry[]>(INITIAL_HISTORY)
   const [input, setInput] = useState('')
@@ -249,11 +258,19 @@ export function InteractiveShell() {
   const [historyCursor, setHistoryCursor] = useState<number>(-1)
   const [isBusy, setIsBusy] = useState(false)
   const [isResizing, setIsResizing] = useState(false)
+  const [sudoPasswordMode, setSudoPasswordMode] = useState(false)
+  const [sudoAttempts, setSudoAttempts] = useState(0)
 
   const nextIdRef = useRef(INITIAL_HISTORY.length + 1)
   const shellRef = useRef<HTMLElement | null>(null)
   const outputRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
+
+  const promptPrefix = isLeaked ? 'MUTHUR#' : 'rodrigo@hal9000 ~ %'
+
+  const quickChips = isLeaked
+    ? ['help', 'top', 'admin --help', 'admin settings', 'npx rodrigocnascimento', 'summon cats']
+    : ['help', 'top', 'repos', 'gists', 'articles', 'npx rodrigocnascimento', 'sudo summon cats']
 
   const appendLines = useCallback(
     (entries: Array<{ type: TerminalLineType; text: string; preserveLayout?: boolean }>) => {
@@ -270,14 +287,12 @@ export function InteractiveShell() {
     [],
   )
 
-  // Warm public API caches in background so shell queries feel instantaneous
   useEffect(() => {
     void fetchGitHubRepos(false)
     void fetchGitHubGists(false)
     void fetchDevToArticles(false)
   }, [])
 
-  // Smooth auto-scroll to latest line whenever history grows
   useEffect(() => {
     const el = outputRef.current
     if (!el) return
@@ -285,7 +300,7 @@ export function InteractiveShell() {
   }, [history])
 
   const mountRoute = useCallback(
-    (target: '/' | '/systems' | '/articles' | '/homelab' | '/ping', label: string) => {
+    (target: '/' | '/systems' | '/articles' | '/homelab' | '/ping' | '/settings', label: string) => {
       playSfx('tab')
       appendLines([
         { type: 'amber', text: `Montando painel ${label} (${target})...` },
@@ -298,8 +313,95 @@ export function InteractiveShell() {
     [appendLines, navigate, playSfx],
   )
 
+  const handleDecodedOutput = useCallback(
+    (b64Payload: string) => {
+      const result = decodeBase64String(b64Payload)
+      if (!result.ok) {
+        playSfx('error')
+        appendLines([{ type: 'error', text: result.error }])
+        return
+      }
+
+      playSfx('command')
+      const outcome = recordDecodedText(result.text)
+      const lines: Array<{ type: TerminalLineType; text: string }> = [
+        { type: 'success', text: result.text },
+      ]
+
+      if (outcome.promotedToLevel1) {
+        playSfx('success')
+        lines.push({
+          type: 'amber',
+          text: '[SECURITY LEVEL 1 UNLOCKED] Todas as pistas decodificadas ("dig into _cf.rodrigo.is-a.dev") — cronômetro de invasão iniciado.',
+        })
+      } else if (outcome.matchedClue && outcome.newlyDecoded) {
+        lines.push({
+          type: 'info',
+          text: `[OSINT] Fragmento capturado (${outcome.decodedCount}/3).`,
+        })
+      }
+
+      appendLines(lines)
+    },
+    [appendLines, playSfx, recordDecodedText],
+  )
+
   const executeCommand = useCallback(
     async (rawInput: string) => {
+      // Handle interactive [sudo] password prompt mode
+      if (sudoPasswordMode) {
+        const candidate = rawInput
+        setInput('')
+
+        if (!challengeHash) {
+          playSfx('error')
+          appendLines([
+            {
+              type: 'error',
+              text: 'Sorry, try again. (nenhum token DNS ativo — execute reconhecimento com dig primeiro)',
+            },
+          ])
+          setSudoPasswordMode(false)
+          setSudoAttempts(0)
+          return
+        }
+
+        const matched = await verifyEscalationPassword(candidate)
+        if (matched) {
+          setSudoPasswordMode(false)
+          setSudoAttempts(0)
+          appendLines([
+            {
+              type: 'success',
+              text: 'Uplink com INTERFACE 2037 // MU-TH-UR 6000 estabelecido, comando admin com privilégios liberado. Digite admin --help para mais instruções.',
+            },
+            {
+              type: 'error',
+              text: '[!] SECURITY LEAKED :: Prompt elevado para MUTHUR# (UID 0).',
+            },
+          ])
+          return
+        }
+
+        const nextAttempts = sudoAttempts + 1
+        playSfx('error')
+        if (nextAttempts >= 3) {
+          setSudoPasswordMode(false)
+          setSudoAttempts(0)
+          appendLines([
+            { type: 'error', text: 'Sorry, try again.' },
+            { type: 'error', text: 'sudo: 3 incorrect password attempts' },
+          ])
+        } else {
+          setSudoAttempts(nextAttempts)
+          appendLines([
+            { type: 'error', text: 'Sorry, try again.' },
+            { type: 'amber', text: '[sudo] password for admin:' },
+          ])
+        }
+        return
+      }
+
       const trimmed = rawInput.trim()
       if (!trimmed) return
 
@@ -318,12 +420,223 @@ export function InteractiveShell() {
         return
       }
 
-      appendLines([{ type: 'cmd', text: `rodrigo@hal9000 ~ % ${trimmed}` }])
+      // Special echo formatting for `sudo su` per requirement 10
+      if (normalized === 'sudo su') {
+        if (isLeaked) {
+          playSfx('command')
+          appendLines([
+            { type: 'cmd', text: `${promptPrefix} ${trimmed}` },
+            {
+              type: 'amber',
+              text: 'MUTHUR# já possui privilégios máximos. Digite "admin --help" para mais instruções.',
+            },
+          ])
+          return
+        }
+
+        playSfx('command')
+        appendLines([
+          { type: 'cmd', text: `❯ sudo su` },
+          { type: 'amber', text: '[sudo] password for admin:' },
+        ])
+        setSudoPasswordMode(true)
+        setSudoAttempts(0)
+        return
+      }
+
+      appendLines([{ type: 'cmd', text: `${promptPrefix} ${trimmed}` }])
+
+      // Pipe: echo "<base64>" | base64 -d (or --decode) — preserves exact Base64 case!
+      const pipeMatch = trimmed.match(
+        /^echo\s+(?:-n\s+)?(.+?)\s*\|\s*base64\s+(-d|--decode)\s*$/i,
+      )
+      if (pipeMatch) {
+        const rawPayload = stripOuterQuotes(pipeMatch[1])
+        handleDecodedOutput(rawPayload)
+        return
+      }
+
+      // Standalone `echo <value>`
+      if (/^echo(\s|$)/i.test(trimmed)) {
+        playSfx('command')
+        const rawArg = trimmed.replace(/^echo\s*(?:-n\s+)?/i, '')
+        appendLines([{ type: 'output', text: stripOuterQuotes(rawArg) }])
+        return
+      }
+
+      // `base64` command (`--help`, `-h`, or `base64 -d <string>`)
+      if (/^base64(\s|$)/i.test(trimmed)) {
+        const rest = trimmed.slice(6).trim()
+        if (!rest || /^(-h|--help)$/i.test(rest)) {
+          playSfx('command')
+          appendLines([{ type: 'output', preserveLayout: true, text: BASE64_HELP_TEXT }])
+          return
+        }
+        const directDecode = rest.match(/^(?:-d|--decode)\s+(.+)$/i)
+        if (directDecode) {
+          handleDecodedOutput(stripOuterQuotes(directDecode[1]))
+          return
+        }
+        playSfx('error')
+        appendLines([
+          {
+            type: 'error',
+            text: `base64: uso inválido. Tente 'base64 --help' ou 'echo "<string>" | base64 -d'.`,
+          },
+        ])
+        return
+      }
+
+      // `dig` command (preserve original argument tokens)
+      if (/^dig(\s|$)/i.test(trimmed)) {
+        playSfx('command')
+        const rawArgs = trimmed.split(/\s+/).slice(1)
+        const digResult = runFakeDig(rawArgs)
+        const outLines: Array<{
+          type: TerminalLineType
+          text: string
+          preserveLayout?: boolean
+        }> = [{ type: 'output', preserveLayout: true, text: digResult.output }]
+
+        if (digResult.unlockedClue && digResult.tokenPlain) {
+          const { promotedToLevel1 } = await registerDigChallenge(digResult.tokenPlain)
+          if (promotedToLevel1) {
+            playSfx('success')
+            outLines.push({
+              type: 'amber',
+              text: '[SECURITY LEVEL 1 UNLOCKED] Reconhecimento DNS detectado — cronômetro de invasão iniciado.',
+            })
+          }
+        }
+
+        appendLines(outLines)
+        return
+      }
+
+      // `sudo` commands (`sudo --help`, `sudo summon cats`, etc.)
+      if (normalized === 'sudo' || normalized === 'sudo --help' || normalized === 'sudo -h') {
+        playSfx('command')
+        appendLines([{ type: 'output', preserveLayout: true, text: SUDO_HELP_TEXT }])
+        return
+      }
+
+      if (normalized === 'sudo summon cats' || normalized === 'summon cats') {
+        const activeNow = summonCats()
+        appendLines(
+          activeNow
+            ? [
+                {
+                  type: 'success',
+                  text: isLeaked
+                    ? '[MUTHUR#] Invocando 4 agentes felinos sobre o shell...'
+                    : '[SUDO] Invocando 4 agentes felinos sobre o shell...',
+                },
+                {
+                  type: 'amber',
+                  text: '  /\\_/\\  Lôro · Loki · Efigênia · Margô patrulhando! Clique em cada gato para ouvir seu miado.',
+                },
+              ]
+            : [
+                {
+                  type: 'info',
+                  text: 'Lôro, Loki, Efigênia e Margô retornaram para a soneca.',
+                },
+              ],
+        )
+        return
+      }
+
+      if (normalized.startsWith('sudo ')) {
+        playSfx('error')
+        const sub = trimmed.slice(5).trim()
+        appendLines([
+          {
+            type: 'error',
+            text: `sudo: comando não permitido ou desconhecido: ${sub}. Digite "sudo --help".`,
+          },
+        ])
+        return
+      }
+
+      // `admin` commands (`admin`, `admin --help`, `admin settings`, `admin reset`)
+      if (normalized === 'admin') {
+        if (securityLevel === 0) {
+          appendLines([
+            {
+              type: 'amber',
+              text: 'Estabelecendo uplink com INTERFACE 2037 // MU-TH-UR 6000 precisa escalar privilégios',
+            },
+          ])
+        } else if (securityLevel === 1) {
+          appendLines([
+            {
+              type: 'amber',
+              text: 'Estabelecendo uplink com INTERFACE 2037 // MU-TH-UR 6000... (Security Level 1 — use sudo su para elevar)',
+            },
+          ])
+        } else {
+          appendLines([
+            {
+              type: 'error',
+              text: 'CRITICAL BREACH // INTERFACE 2037 // MU-TH-UR 6000 COMPROMETIDA — OVERRIDE ATIVO.',
+            },
+          ])
+        }
+        openMuthur()
+        return
+      }
+
+      if (normalized === 'admin --help' || normalized === 'admin -h') {
+        if (!isLeaked) {
+          playSfx('error')
+          appendLines([
+            {
+              type: 'error',
+              text: `admin: acesso restrito (Security Level ${securityLevel}). Escale privilégios com "sudo su" primeiro.`,
+            },
+          ])
+          return
+        }
+        playSfx('command')
+        appendLines([{ type: 'error', preserveLayout: true, text: ADMIN_HELP_TEXT }])
+        return
+      }
+
+      if (normalized === 'admin settings') {
+        if (!isLeaked) {
+          playSfx('error')
+          appendLines([
+            {
+              type: 'error',
+              text: `admin settings: permissão negada (Security Level ${securityLevel}). Requer privilégios MUTHUR#.`,
+            },
+          ])
+          return
+        }
+        mountRoute('/settings', 'ROOT SETTINGS // MUTHUR#')
+        return
+      }
+
+      if (normalized === 'admin reset') {
+        resetCtf()
+        appendLines([
+          {
+            type: 'info',
+            text: '[CTF RESET] Estado restaurado para Security Level 0. Boa caçada!',
+          },
+        ])
+        return
+      }
 
       if (normalized === 'help' || normalized === '?') {
         playSfx('command')
         appendLines([
-          { type: 'amber', text: 'COMANDOS DISPONIVEIS // RODRIGO.IS-A.DEV' },
+          {
+            type: isLeaked ? 'error' : 'amber',
+            text: isLeaked
+              ? 'COMANDOS DISPONIVEIS // MUTHUR# [ROOT OVERRIDE]'
+              : 'COMANDOS DISPONIVEIS // RODRIGO.IS-A.DEV',
+          },
           {
             type: 'output',
             preserveLayout: true,
@@ -341,8 +654,10 @@ export function InteractiveShell() {
               '  projects | homelab |     Monta e navega para /systems, /homelab ou /ping',
               '  contact | cd articles    (tambem aceita: systems, ping, open articles)',
               '  cat /etc/esaon | esaon   Exibe o lema operacional ESAON',
-              '  sudo summon cats         Invoca Loro, Loki, Efigenia e Margo sobre o shell',
-              '  goto /admin | /admin     Abre terminal MU-TH-UR 6000 (verificacao de runtime)',
+              `  ${(isLeaked ? 'summon cats' : 'sudo summon cats').padEnd(23)}  Invoca Loro, Loki, Efigenia e Margo sobre o shell`,
+              '  admin                    Abre interface MU-TH-UR 6000 (use admin --help se root)',
+              '  sudo --help | sudo su    Utilitario de escalacao de privilegios',
+              '  echo / base64 / dig      Utilitarios Unix (ex: echo "..." | base64 -d)',
               '  clear                    Limpa o buffer do terminal',
             ].join('\n'),
           },
@@ -352,20 +667,19 @@ export function InteractiveShell() {
 
       if (normalized === 'top' || normalized === 'htop') {
         playSfx('command')
-        appendLines([
-          {
-            type: 'success',
-            preserveLayout: true,
-            text: buildTopSnapshot(),
-          },
-        ])
+        appendLines([{ type: 'success', preserveLayout: true, text: buildTopSnapshot() }])
         return
       }
 
       if (normalized === 'whoami') {
         playSfx('command')
         appendLines([
-          { type: 'success', text: `${PROFILE.displayName} (@${PROFILE.handle})` },
+          {
+            type: isLeaked ? 'error' : 'success',
+            text: isLeaked
+              ? `MUTHUR# (uid=0/root) — hijacked session of ${PROFILE.displayName}`
+              : `${PROFILE.displayName} (@${PROFILE.handle})`,
+          },
           {
             type: 'output',
             text: [
@@ -383,7 +697,10 @@ export function InteractiveShell() {
       if (normalized === 'stack') {
         playSfx('command')
         appendLines([
-          { type: 'amber', text: '[LANGUAGES]  Go · TypeScript · Node.js · Python · Shell (Zsh/Bash)' },
+          {
+            type: 'amber',
+            text: '[LANGUAGES]  Go · TypeScript · Node.js · Python · Shell (Zsh/Bash)',
+          },
           { type: 'info', text: '[DATABASES]  PostgreSQL · Redis · MongoDB' },
           {
             type: 'success',
@@ -547,13 +864,7 @@ export function InteractiveShell() {
           'Card Repo: https://github.com/rodrigocnascimento/signature',
           '',
         ])
-        appendLines([
-          {
-            type: 'amber',
-            preserveLayout: true,
-            text: card,
-          },
-        ])
+        appendLines([{ type: 'amber', preserveLayout: true, text: card }])
         return
       }
 
@@ -593,7 +904,12 @@ export function InteractiveShell() {
         return
       }
 
-      if (normalized === 'boot' || normalized === 'home' || normalized === 'cd ~' || normalized === 'cd /') {
+      if (
+        normalized === 'boot' ||
+        normalized === 'home' ||
+        normalized === 'cd ~' ||
+        normalized === 'cd /'
+      ) {
         mountRoute('/', 'BOOT & IDENTIDADE')
         return
       }
@@ -601,38 +917,6 @@ export function InteractiveShell() {
       if (normalized === 'cat /etc/esaon' || normalized === 'esaon') {
         playSfx('success')
         appendLines([{ type: 'success', text: PROFILE.esaon }])
-        return
-      }
-
-      if (normalized === 'sudo summon cats' || normalized === 'summon cats') {
-        const activeNow = summonCats()
-        appendLines(
-          activeNow
-            ? [
-                {
-                  type: 'success',
-                  text: '[SUDO] Invocando 4 agentes felinos sobre o shell...',
-                },
-                {
-                  type: 'amber',
-                  text: '  /\\_/\\  Lôro · Loki · Efigênia · Margô estão patrulhando por cima do terminal!',
-                },
-              ]
-            : [
-                {
-                  type: 'info',
-                  text: '[SUDO] Lôro, Loki, Efigênia e Margô retornaram para a soneca.',
-                },
-              ],
-        )
-        return
-      }
-
-      if (normalized === 'goto /admin' || normalized === '/admin' || normalized === 'admin') {
-        appendLines([
-          { type: 'amber', text: 'Estabelecendo uplink com INTERFACE 2037 // MU-TH-UR 6000...' },
-        ])
-        openMuthur()
         return
       }
 
@@ -645,7 +929,23 @@ export function InteractiveShell() {
         },
       ])
     },
-    [appendLines, mountRoute, openMuthur, playSfx, summonCats],
+    [
+      appendLines,
+      challengeHash,
+      handleDecodedOutput,
+      isLeaked,
+      mountRoute,
+      openMuthur,
+      playSfx,
+      promptPrefix,
+      registerDigChallenge,
+      resetCtf,
+      securityLevel,
+      sudoAttempts,
+      sudoPasswordMode,
+      summonCats,
+      verifyEscalationPassword,
+    ],
   )
 
   const handleSubmit = (e: FormEvent) => {
@@ -654,6 +954,17 @@ export function InteractiveShell() {
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (sudoPasswordMode) {
+      if (e.key === 'Escape' || (e.key === 'c' && e.ctrlKey)) {
+        e.preventDefault()
+        setSudoPasswordMode(false)
+        setSudoAttempts(0)
+        setInput('')
+        appendLines([{ type: 'system', text: '^C (sudo cancelado)' }])
+      }
+      return
+    }
+
     if (e.key === 'ArrowUp') {
       e.preventDefault()
       if (commandHistory.length === 0) return
@@ -737,7 +1048,11 @@ export function InteractiveShell() {
       aria-label="Interactive Zsh Shell"
       onClick={handleContainerClick}
       style={{ height: 'var(--shell-dock-height)' }}
-      className="fixed inset-x-0 bottom-9 z-[35] flex w-full cursor-text flex-col overflow-hidden border-t border-surface0 bg-crust/98 shadow-[0_-10px_32px_rgba(0,0,0,0.58)] backdrop-blur-md"
+      className={`fixed inset-x-0 bottom-9 z-[35] flex w-full cursor-text flex-col overflow-hidden border-t bg-crust/98 backdrop-blur-md ${
+        isLeaked
+          ? 'border-red/65 shadow-[0_-10px_36px_rgba(243,139,168,0.22)]'
+          : 'border-surface0 shadow-[0_-10px_32px_rgba(0,0,0,0.58)]'
+      }`}
     >
       {/* Interactive Top Drag-to-Resize Handle */}
       <div
@@ -754,13 +1069,23 @@ export function InteractiveShell() {
         onClick={(e) => e.stopPropagation()}
         className={`group flex h-2.5 w-full shrink-0 cursor-ns-resize items-center justify-center transition ${
           isResizing
-            ? 'bg-amber/25'
-            : 'bg-mantle/90 hover:bg-amber/15'
+            ? isLeaked
+              ? 'bg-red/30'
+              : 'bg-amber/25'
+            : isLeaked
+              ? 'bg-mantle/90 hover:bg-red/20'
+              : 'bg-mantle/90 hover:bg-amber/15'
         }`}
       >
         <GripHorizontal
           className={`h-3 w-4 transition ${
-            isResizing ? 'text-amber' : 'text-surface2 group-hover:text-amber'
+            isResizing
+              ? isLeaked
+                ? 'text-red'
+                : 'text-amber'
+              : isLeaked
+                ? 'text-red/60 group-hover:text-red'
+                : 'text-surface2 group-hover:text-amber'
           }`}
         />
       </div>
@@ -771,10 +1096,24 @@ export function InteractiveShell() {
         className="flex shrink-0 items-center justify-between gap-2 border-b border-surface0 bg-mantle px-3 py-1 font-mono text-[11px] sm:px-4"
       >
         <div className="flex shrink-0 items-center gap-2 text-text">
-          <TerminalIcon className="h-3.5 w-3.5 text-amber" />
-          <span className="font-semibold">zsh</span>
-          <span className={isBusy ? 'text-[10px] text-amber' : 'text-[10px] text-phosphor'}>
-            {isBusy ? 'FETCHING' : 'READY'}
+          {isLeaked ? (
+            <Skull className="h-3.5 w-3.5 text-red" />
+          ) : (
+            <TerminalIcon className="h-3.5 w-3.5 text-amber" />
+          )}
+          <span className={`font-semibold ${isLeaked ? 'text-red' : ''}`}>
+            {isLeaked ? 'MUTHUR#' : 'zsh'}
+          </span>
+          <span
+            className={
+              isBusy
+                ? 'text-[10px] text-amber'
+                : isLeaked
+                  ? 'text-[10px] font-bold text-red'
+                  : 'text-[10px] text-phosphor'
+            }
+          >
+            {isBusy ? 'FETCHING' : isLeaked ? 'ROOT::LEAKED' : 'READY'}
           </span>
         </div>
 
@@ -783,15 +1122,16 @@ export function InteractiveShell() {
           <span className="hidden text-[10px] tracking-wider text-overlay1 uppercase md:inline">
             quick:
           </span>
-          {QUICK_CHIPS.map((cmd) => (
+          {quickChips.map((cmd) => (
             <button
               key={cmd}
               type="button"
+              disabled={sudoPasswordMode}
               onClick={() => {
                 void executeCommand(cmd)
                 inputRef.current?.focus()
               }}
-              className="shrink-0 cursor-pointer border border-surface0 bg-panel px-2 py-0.5 font-mono text-[10px] text-subtext1 transition hover:border-amber/70 hover:bg-amber/12 hover:text-amber"
+              className="shrink-0 cursor-pointer border border-surface0 bg-panel px-2 py-0.5 font-mono text-[10px] text-subtext1 transition hover:border-amber/70 hover:bg-amber/12 hover:text-amber disabled:opacity-40"
             >
               {cmd}
             </button>
@@ -844,30 +1184,46 @@ export function InteractiveShell() {
         onSubmit={handleSubmit}
         className="flex shrink-0 items-center gap-2 border-t border-surface0 bg-mantle/95 px-3 py-1.5 font-mono text-xs sm:px-4"
       >
-        <span className="shrink-0 select-none text-phosphor">
-          rodrigo@hal9000 <span className="text-cyan">~</span>{' '}
-          <span className="text-amber">%</span>
-        </span>
+        {sudoPasswordMode ? (
+          <span className="shrink-0 select-none font-semibold text-amber">
+            [sudo] password for admin:
+          </span>
+        ) : isLeaked ? (
+          <span className="shrink-0 select-none font-bold text-red">MUTHUR#</span>
+        ) : (
+          <span className="shrink-0 select-none text-phosphor">
+            rodrigo@hal9000 <span className="text-cyan">~</span>{' '}
+            <span className="text-amber">%</span>
+          </span>
+        )}
         <input
           ref={inputRef}
-          type="text"
+          type={sudoPasswordMode ? 'password' : 'text'}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder='Digite um comando (ex: help, top, stack, repos, npx rodrigocnascimento, goto /admin)...'
+          placeholder={
+            sudoPasswordMode
+              ? 'Digite a senha do x-token-hint (ESC para cancelar)...'
+              : isLeaked
+                ? 'Digite "admin --help", "admin settings" ou qualquer comando...'
+                : 'Digite um comando (ex: help, top, admin, sudo --help, base64 --help)...'
+          }
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          aria-label="Entrada de comando do terminal"
+          aria-label={
+            sudoPasswordMode ? 'Senha do sudo para admin' : 'Entrada de comando do terminal'
+          }
           className="min-w-0 flex-1 bg-transparent text-text placeholder:text-overlay0 focus:outline-none"
         />
         <button
           type="submit"
-          aria-label="Executar comando"
+          aria-label={sudoPasswordMode ? 'Autenticar sudo' : 'Executar comando'}
           className="flex shrink-0 cursor-pointer items-center gap-1 border border-surface0 bg-panel px-2 py-0.5 text-[10px] text-subtext0 transition hover:border-phosphor/60 hover:text-phosphor"
         >
-          <span>RUN</span>
+          <span>{sudoPasswordMode ? 'AUTH' : 'RUN'}</span>
           <CornerDownLeft className="h-3 w-3" />
         </button>
       </form>

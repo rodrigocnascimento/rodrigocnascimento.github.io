@@ -25,11 +25,16 @@ export default defineConfig({
         { path: '/articles' },
         { path: '/homelab' },
         { path: '/ping' },
+        { path: '/settings' },
       ],
     }),
     viteReact(),
     nitro({
       preset: 'static',
+      prerender: {
+        crawlLinks: true,
+        routes: ['/', '/systems', '/articles', '/homelab', '/ping', '/settings'],
+      },
     }),
   ],
 })
