@@ -10,7 +10,7 @@ export const CACHE_TTL_MS = 20 * 60 * 1000 // 20 minutes
 export const GITHUB_REPOS_URL =
   'https://api.github.com/users/rodrigocnascimento/repos?per_page=100&sort=pushed'
 export const GITHUB_GISTS_URL =
-  'https://api.github.com/users/rodrigocnascimento/gists?per_page=12'
+  'https://api.github.com/users/rodrigocnascimento/gists?per_page=100'
 export const DEVTO_ARTICLES_URL =
   'https://dev.to/api/articles?username=rodrigocnascimento&per_page=30'
 

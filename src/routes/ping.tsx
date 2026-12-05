@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  GitBranch,
   Github,
   Globe,
   Mail,
@@ -361,7 +362,7 @@ function PingContactPage() {
               <button
                 type="button"
                 onClick={() => void handleCopyCurl()}
-                className="flex cursor-pointer items-center gap-2 border border-surface0 bg-base px-4 py-2 font-mono text-xs text-subtext1 transition hover:border-amber hover:text-amber"
+                className="flex cursor-pointer items-center gap-2 border border-surface0 bg-panel px-4 py-2 font-mono text-xs text-subtext1 transition hover:border-amber hover:text-amber"
               >
                 {copiedCurl ? <Check className="h-3.5 w-3.5 text-phosphor" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copiedCurl ? 'COPIED!' : 'COPY AS CURL'}</span>
@@ -438,7 +439,24 @@ function PingContactPage() {
                   <span>ProtonMail</span>
                 </span>
                 <span className="flex items-center gap-1.5 text-[11px] text-subtext0">
-                  rodrigo@is-a.dev
+                  hello@rodrigo.is-a.dev
+                  <ExternalLink className="h-3 w-3" />
+                </span>
+              </a>
+
+              <a
+                href={PROFILE.links.forgejo}
+                target="_blank"
+                rel="noreferrer noopener"
+                onClick={() => playSfx('click')}
+                className="flex items-center justify-between border border-surface0 bg-crust px-3 py-2.5 text-text transition hover:border-phosphor hover:text-phosphor"
+              >
+                <span className="flex items-center gap-2.5">
+                  <GitBranch className="h-4 w-4 text-amber" />
+                  <span>Forgejo (Self-Hosted)</span>
+                </span>
+                <span className="flex items-center gap-1.5 text-[11px] text-subtext0">
+                  git.homelaberson.space/neosoro
                   <ExternalLink className="h-3 w-3" />
                 </span>
               </a>

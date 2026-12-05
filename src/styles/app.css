@@ -3,7 +3,7 @@
 @theme {
   --color-crust: #11111b;
   --color-mantle: #181825;
-  --color-base: #1e1e2e;
+  --color-panel: #1e1e2e;
   --color-surface0: #313244;
   --color-surface1: #45475a;
   --color-surface2: #585b70;
@@ -154,9 +154,15 @@
   }
 }
 
+/* Docked bottom shell height token */
+:root {
+  --tmux-bar-height: 36px;
+  --shell-dock-height: max(20vh, 180px);
+}
+
 .cat-walker {
   position: fixed;
-  bottom: 36px;
+  bottom: calc(var(--tmux-bar-height) + var(--shell-dock-height) - 8px);
   left: 0;
   z-index: 45;
   pointer-events: none;

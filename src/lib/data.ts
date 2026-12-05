@@ -89,9 +89,10 @@ export const PROFILE = {
   motto: 'while (true) { build(); ship(); learn(); repeat(); }',
   esaon: 'ESAON :: Estacione, Sente, Alimente-se, Oriente-se e Navegue.',
   links: {
-    protonmail: 'mailto:rodrigo@is-a.dev',
-    protonmailDisplay: 'rodrigo@is-a.dev (ProtonMail)',
+    protonmail: 'mailto:hello@rodrigo.is-a.dev',
+    protonmailDisplay: 'hello@rodrigo.is-a.dev',
     github: 'https://github.com/rodrigocnascimento',
+    forgejo: 'https://git.homelaberson.space/neosoro',
     codeberg: 'https://codeberg.org/rodrigocnascimento',
     x: 'https://x.com/_whiletruedo',
     devto: 'https://dev.to/rodrigocnascimento',
@@ -120,9 +121,9 @@ export const CURATED_PROJECTS: CuratedProject[] = [
     tagline: 'Análise estática e diagnóstico inteligente para consultas SQL críticas',
     description:
       'Ferramenta orientada a engenheiros de backend para inspecionar planos de execução, identificar gargalos em índices PostgreSQL e sugerir reescritas seguras.',
-    installCommand: 'npx sql-sage --help',
-    repoUrl: 'https://github.com/rodrigocnascimento/sql-sage',
-    highlights: ['AST SQL Parser', 'PostgreSQL Explain', 'CI/CD Friendly'],
+    installCommand: 'git clone https://git.homelaberson.space/neosoro/sql-sage.git',
+    repoUrl: 'https://git.homelaberson.space/neosoro/sql-sage',
+    highlights: ['AST SQL Parser', 'PostgreSQL Explain', 'Self-Hosted Forgejo'],
   },
   {
     slug: 'patcha',
@@ -149,18 +150,6 @@ export const CURATED_PROJECTS: CuratedProject[] = [
     highlights: ['Zsh Native Rules', 'Fast AST Scan', 'Zero Runtime Deps'],
   },
   {
-    slug: 'openapi-spec-generator',
-    name: 'openapi-spec-generator',
-    category: 'CLI / AST',
-    language: 'TypeScript',
-    tagline: 'Geração automatizada de especificações OpenAPI a partir de contratos reais',
-    description:
-      'Elimina drift entre código e documentação extraindo schemas, rotas e contratos HTTP diretamente via análise estrutural do código-fonte.',
-    installCommand: 'npx openapi-spec-generator generate',
-    repoUrl: 'https://github.com/rodrigocnascimento/openapi-spec-generator',
-    highlights: ['OpenAPI 3.1', 'Zero Spec Drift', 'TypeScript AST'],
-  },
-  {
     slug: 'cf-tunnels',
     name: 'cf-tunnels',
     category: 'Infra / Ops',
@@ -173,7 +162,7 @@ export const CURATED_PROJECTS: CuratedProject[] = [
     highlights: ['Zero Inbound Ports', 'systemd Units', 'Idempotent Ops'],
   },
   {
-    slug: 'rodrigocnascimento',
+    slug: 'signature',
     name: 'rodrigocnascimento',
     category: 'TUI / Docs',
     language: 'Node.js',
@@ -181,20 +170,8 @@ export const CURATED_PROJECTS: CuratedProject[] = [
     description:
       'Pacote minimalista publicado no npm com box-drawing ANSI e links diretos para portfólio, artigos, código-fonte e canais de contato.',
     installCommand: 'npx rodrigocnascimento',
-    repoUrl: 'https://github.com/rodrigocnascimento/rodrigocnascimento',
+    repoUrl: 'https://github.com/rodrigocnascimento/signature',
     highlights: ['Instant npx Card', 'ANSI Box-Drawing', 'Zero Bloat'],
-  },
-  {
-    slug: 'mark-tuiain',
-    name: 'mark-tuiain',
-    category: 'TUI / Docs',
-    language: 'Go',
-    tagline: 'Leitor e navegador Markdown em Terminal UI com estética Neovim',
-    description:
-      'Renderiza documentação técnica, runbooks e notas em Markdown diretamente no terminal com navegação estilo Vim (j/k) e syntax highlight Catppuccin.',
-    installCommand: 'go install github.com/rodrigocnascimento/mark-tuiain@latest',
-    repoUrl: 'https://github.com/rodrigocnascimento/mark-tuiain',
-    highlights: ['Vim Keybindings', 'Catppuccin Theme', 'Instant Startup'],
   },
 ]
 

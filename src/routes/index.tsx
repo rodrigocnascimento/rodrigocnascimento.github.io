@@ -1,7 +1,16 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowUpRight, BookOpen, Boxes, Network, Radio } from 'lucide-react'
+import {
+  ArrowUpRight,
+  BookOpen,
+  Boxes,
+  Compass,
+  GitBranch,
+  Layers,
+  Network,
+  Radio,
+  Terminal,
+} from 'lucide-react'
 import { TelemetryPanel } from '~/components/TelemetryClock'
-import { InteractiveShell } from '~/components/InteractiveShell'
 import { useUi } from '~/context/ui-context'
 import { PROFILE } from '~/lib/data'
 
@@ -14,11 +23,20 @@ export const Route = createFileRoute('/')({
 
 const FASTFETCH_ROWS = [
   { key: 'Role', value: 'Senior Backend & Systems Engineer', color: 'text-amber' },
-  { key: 'Experience', value: '20+ anos · sistemas distribuídos críticos, AST/CLI & infra', color: 'text-text' },
+  {
+    key: 'Experience',
+    value: '20+ anos · sistemas distribuídos críticos, AST/CLI & infra',
+    color: 'text-text',
+  },
   { key: 'Languages', value: 'Go · TypeScript · Node.js · Python · Zsh/Bash', color: 'text-cyan' },
   { key: 'Databases', value: 'PostgreSQL · Redis · MongoDB', color: 'text-text' },
-  { key: 'Infra', value: 'Debian · Podman rootless · K3s · CF Tunnels · Tailscale · Ansible', color: 'text-phosphor' },
+  {
+    key: 'Infra',
+    value: 'Debian · Podman rootless · K3s · CF Tunnels · Tailscale · Ansible',
+    color: 'text-phosphor',
+  },
   { key: 'Workstation', value: 'Neovim · Tmux · Lualine · Silakka54 (<40g)', color: 'text-subtext1' },
+  { key: 'Forgejo', value: 'git.homelaberson.space/neosoro', color: 'text-amber' },
   { key: 'Philosophy', value: PROFILE.esaon, color: 'text-mauve' },
 ] as const
 
@@ -33,6 +51,30 @@ const PALETTE_SWATCHES = [
   '#F38BA8',
 ]
 
+const ENGINEERING_PILLARS = [
+  {
+    code: '01',
+    title: 'Sistemas Distribuídos & Backend',
+    detail:
+      'APIs tolerantes a falhas, modelagem de dados em PostgreSQL/Redis e serviços de baixa latência em Go e TypeScript.',
+    accent: 'text-amber',
+  },
+  {
+    code: '02',
+    title: 'Ferramentas AST, Linters & CLIs',
+    detail:
+      'Parsers estáticos, automação determinística de repositórios e experiências de linha de comando rápidas e previsíveis.',
+    accent: 'text-cyan',
+  },
+  {
+    code: '03',
+    title: 'Infraestrutura Soberana',
+    detail:
+      'Bare-metal Debian (hal9000), Podman rootless, K3s, Forgejo self-hosted, Tailscale Mesh e Zero-Trust via Cloudflare Tunnels.',
+    accent: 'text-phosphor',
+  },
+] as const
+
 function BootHeroPage() {
   const { playSfx } = useUi()
 
@@ -43,7 +85,7 @@ function BootHeroPage() {
         <TelemetryPanel />
       </div>
 
-      {/* Right Column: fastfetch Bio + InteractiveShell */}
+      {/* Right Column: fastfetch Bio + Engineering Pillars */}
       <div className="flex flex-col gap-5 lg:col-span-8">
         {/* fastfetch Pane */}
         <section aria-label="fastfetch system overview" className="tmux-pane overflow-hidden">
@@ -63,8 +105,25 @@ function BootHeroPage() {
                 role="img"
                 aria-label="Rodrigo Nascimento TUI Emblem"
               >
-                <rect x="6" y="6" width="108" height="108" fill="none" stroke="#313244" strokeWidth="1.5" />
-                <rect x="14" y="14" width="92" height="92" fill="none" stroke="#fab387" strokeWidth="1" strokeDasharray="4 3" />
+                <rect
+                  x="6"
+                  y="6"
+                  width="108"
+                  height="108"
+                  fill="none"
+                  stroke="#313244"
+                  strokeWidth="1.5"
+                />
+                <rect
+                  x="14"
+                  y="14"
+                  width="92"
+                  height="92"
+                  fill="none"
+                  stroke="#fab387"
+                  strokeWidth="1"
+                  strokeDasharray="4 3"
+                />
                 <path
                   d="M34 40 L58 60 L34 80"
                   fill="none"
@@ -81,7 +140,10 @@ function BootHeroPage() {
                   while (true) &#123; ship(); &#125;
                 </div>
               </div>
-              <div className="mt-3 flex items-center gap-1" aria-label="Catppuccin Mocha + Phosphor swatches">
+              <div
+                className="mt-3 flex items-center gap-1"
+                aria-label="Catppuccin Mocha + Phosphor swatches"
+              >
                 {PALETTE_SWATCHES.map((hex) => (
                   <span
                     key={hex}
@@ -126,7 +188,7 @@ function BootHeroPage() {
             <Link
               to="/systems"
               onClick={() => playSfx('tab')}
-              className="group flex items-center justify-between border-r border-b border-surface0 px-3.5 py-2.5 text-subtext1 transition hover:bg-base hover:text-amber sm:border-b-0"
+              className="group flex items-center justify-between border-r border-b border-surface0 px-3.5 py-2.5 text-subtext1 transition hover:bg-panel hover:text-amber sm:border-b-0"
             >
               <span className="flex items-center gap-1.5">
                 <Boxes className="h-3.5 w-3.5 text-amber" />
@@ -137,7 +199,7 @@ function BootHeroPage() {
             <Link
               to="/articles"
               onClick={() => playSfx('tab')}
-              className="group flex items-center justify-between border-b border-surface0 px-3.5 py-2.5 text-subtext1 transition hover:bg-base hover:text-cyan sm:border-r sm:border-b-0"
+              className="group flex items-center justify-between border-b border-surface0 px-3.5 py-2.5 text-subtext1 transition hover:bg-panel hover:text-cyan sm:border-r sm:border-b-0"
             >
               <span className="flex items-center gap-1.5">
                 <BookOpen className="h-3.5 w-3.5 text-cyan" />
@@ -148,7 +210,7 @@ function BootHeroPage() {
             <Link
               to="/homelab"
               onClick={() => playSfx('tab')}
-              className="group flex items-center justify-between border-r border-surface0 px-3.5 py-2.5 text-subtext1 transition hover:bg-base hover:text-phosphor"
+              className="group flex items-center justify-between border-r border-surface0 px-3.5 py-2.5 text-subtext1 transition hover:bg-panel hover:text-phosphor"
             >
               <span className="flex items-center gap-1.5">
                 <Network className="h-3.5 w-3.5 text-phosphor" />
@@ -159,7 +221,7 @@ function BootHeroPage() {
             <Link
               to="/ping"
               onClick={() => playSfx('tab')}
-              className="group flex items-center justify-between px-3.5 py-2.5 text-subtext1 transition hover:bg-base hover:text-mauve"
+              className="group flex items-center justify-between px-3.5 py-2.5 text-subtext1 transition hover:bg-panel hover:text-mauve"
             >
               <span className="flex items-center gap-1.5">
                 <Radio className="h-3.5 w-3.5 text-mauve" />
@@ -170,8 +232,53 @@ function BootHeroPage() {
           </div>
         </section>
 
-        {/* Interactive Shell Component */}
-        <InteractiveShell />
+        {/* Engineering Pillars & Shell Usage Banner */}
+        <section aria-label="Pilares de engenharia" className="tmux-pane overflow-hidden">
+          <div className="flex items-center justify-between border-b border-surface0 bg-mantle px-4 py-2 font-mono text-[11px]">
+            <span className="flex items-center gap-2 text-cyan">
+              <Layers className="h-3.5 w-3.5" />
+              ENGINEERING_FOCUS // CORE DOMAINS
+            </span>
+            <a
+              href={PROFILE.links.forgejo}
+              target="_blank"
+              rel="noreferrer noopener"
+              onClick={() => playSfx('click')}
+              className="flex items-center gap-1 text-amber transition hover:underline"
+            >
+              <GitBranch className="h-3 w-3" />
+              <span>git.homelaberson.space/neosoro</span>
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 divide-y divide-surface0 md:grid-cols-3 md:divide-x md:divide-y-0">
+            {ENGINEERING_PILLARS.map((pillar) => (
+              <div key={pillar.code} className="p-4">
+                <div className="flex items-center gap-2 font-mono text-xs">
+                  <span className={`font-bold ${pillar.accent}`}>[{pillar.code}]</span>
+                  <h2 className="font-semibold text-text">{pillar.title}</h2>
+                </div>
+                <p className="mt-2 font-sans text-xs leading-relaxed text-subtext0">
+                  {pillar.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface0 bg-crust/75 px-4 py-2.5 font-mono text-[11px] text-subtext0">
+            <span className="flex items-center gap-2">
+              <Terminal className="h-3.5 w-3.5 text-phosphor" />
+              Shell interativo acoplado no rodapé: experimente{' '}
+              <span className="text-amber">top</span>,{' '}
+              <span className="text-cyan">npx rodrigocnascimento</span> ou{' '}
+              <span className="text-phosphor">sudo summon cats</span>.
+            </span>
+            <span className="flex items-center gap-1 text-overlay1">
+              <Compass className="h-3.5 w-3.5" />
+              ESAON
+            </span>
+          </div>
+        </section>
       </div>
     </div>
   )

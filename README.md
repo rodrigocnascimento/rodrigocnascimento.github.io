@@ -14,7 +14,7 @@ Portfólio pessoal e hub técnico de **Rodrigo Nascimento** (`@rodrigocnasciment
 | Tecla | Tab Tmux | Rota | Conteúdo |
 | :---: | :--- | :--- | :--- |
 | `1` | `[0:boot]` | `/` | Telemetria ao vivo (`America/Belem`), `fastfetch` e `<InteractiveShell />` |
-| `2` | `[1:systems]` | `/systems` | 8 projetos curados + API pública do GitHub (repos & gists, cache 20m) |
+| `2` | `[1:systems]` | `/systems` | Projetos curados (GitHub + Forgejo) + API pública do GitHub paginada (10/página) |
 | `3` | `[2:articles]` | `/articles` | Artigos DEV.to com filtro `#tag`, cache 20m e fallback estático offline |
 | `4` | `[3:homelab]` | `/homelab` | Pipeline clicável de 5 camadas da arquitetura soberana (`hal9000`) |
 | `5` | `[4:ping]` | `/ping` | Construtor HTTP Kulala/cURL (`POST /api/ping`) e links diretos |

@@ -21,7 +21,7 @@ export function CatsParade() {
   if (!catsActive) return null
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-40">
+    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-[45]">
       {CATS.map((cat) => (
         <div
           key={cat.name}

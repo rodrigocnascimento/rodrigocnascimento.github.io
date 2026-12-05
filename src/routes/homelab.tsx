@@ -85,7 +85,7 @@ function HomelabPage() {
                       ? 'border-amber bg-amber/12 shadow-[0_0_24px_rgba(250,179,135,0.12)]'
                       : isUpstream
                         ? 'border-phosphor/45 bg-crust/90 hover:border-amber/60'
-                        : 'border-surface0 bg-crust/80 hover:border-cyan/60 hover:bg-base/80'
+                        : 'border-surface0 bg-crust/80 hover:border-cyan/60 hover:bg-panel/80'
                   }`}
                 >
                   <div>

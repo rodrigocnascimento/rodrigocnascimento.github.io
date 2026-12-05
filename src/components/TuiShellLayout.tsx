@@ -3,6 +3,7 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { GitBranch, Terminal, Volume2, VolumeX, Cat, Shield } from 'lucide-react'
 import { useUi } from '~/context/ui-context'
 import { CatsParade } from './CatsParade'
+import { InteractiveShell } from './InteractiveShell'
 import { MuthurOverlay } from './MuthurOverlay'
 
 export interface TmuxTab {
@@ -73,7 +74,10 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
   const normalizedPath = pathname === '/' ? '/' : pathname.replace(/\/+$/, '')
 
   return (
-    <div className="flex min-h-screen flex-col pb-12">
+    <div
+      className="flex min-h-screen flex-col"
+      style={{ paddingBottom: 'calc(var(--tmux-bar-height) + var(--shell-dock-height) + 1rem)' }}
+    >
       {/* Top TUI Header Bar */}
       <header className="sticky top-0 z-30 border-b border-surface0 bg-crust/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
@@ -110,7 +114,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
                   className={`border px-2.5 py-1 font-mono text-xs transition ${
                     active
                       ? 'border-amber/70 bg-amber/12 text-amber'
-                      : 'border-transparent text-subtext0 hover:border-surface0 hover:bg-base hover:text-text'
+                      : 'border-transparent text-subtext0 hover:border-surface0 hover:bg-panel hover:text-text'
                   }`}
                 >
                   <span className="mr-1 text-overlay1">{tab.shortcut}:</span>
@@ -120,7 +124,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          {/* Right: Controls (SFX toggle + optional active cat dismiss + subtle admin hint) */}
+          {/* Right: Controls (SFX toggle + active cats dismiss + /admin) */}
           <div className="flex items-center gap-2 font-mono text-[11px]">
             {catsActive && (
               <button
@@ -129,7 +133,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
                   playSfx('click')
                   dismissCats()
                 }}
-                title="Dispensar gatos da barra Tmux"
+                title="Dispensar gatos do shell"
                 className="flex cursor-pointer items-center gap-1 border border-mauve/50 bg-mauve/10 px-2 py-1 text-mauve transition hover:bg-mauve/20"
               >
                 <Cat className="h-3.5 w-3.5" />
@@ -145,7 +149,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
               className={`flex cursor-pointer items-center gap-1.5 border px-2.5 py-1 transition ${
                 sfxEnabled
                   ? 'border-phosphor/60 bg-phosphor/10 text-phosphor'
-                  : 'border-surface0 bg-base text-subtext0 hover:border-surface1 hover:text-text'
+                  : 'border-surface0 bg-panel text-subtext0 hover:border-surface1 hover:text-text'
               }`}
             >
               {sfxEnabled ? (
@@ -160,7 +164,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
               type="button"
               onClick={openMuthur}
               title="Inspecionar /admin (MU-TH-UR 6000)"
-              className="hidden cursor-pointer items-center gap-1 border border-surface0 bg-base px-2 py-1 text-overlay1 transition hover:border-phosphor/50 hover:text-phosphor sm:flex"
+              className="hidden cursor-pointer items-center gap-1 border border-surface0 bg-panel px-2 py-1 text-overlay1 transition hover:border-phosphor/50 hover:text-phosphor sm:flex"
             >
               <Shield className="h-3.5 w-3.5" />
               <span>/admin</span>
@@ -174,7 +178,10 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      {/* Cats Easter Egg */}
+      {/* Docked Full-Width Bottom Interactive Shell (100% width, 20% height) */}
+      <InteractiveShell />
+
+      {/* Cats Easter Egg (patrols directly above/over the docked shell) */}
       <CatsParade />
 
       {/* MU-TH-UR 6000 Fullscreen Overlay */}
@@ -197,7 +204,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
             >
               {vimMode}
             </div>
-            <div className="flex items-center gap-1.5 border-r border-surface0 bg-base px-3 text-cyan">
+            <div className="flex items-center gap-1.5 border-r border-surface0 bg-panel px-3 text-cyan">
               <GitBranch className="h-3 w-3" />
               <span>main</span>
             </div>
@@ -218,7 +225,7 @@ export function TuiShellLayout({ children }: { children: ReactNode }) {
                   className={`shrink-0 px-2 py-1 transition ${
                     active
                       ? 'bg-amber/20 font-semibold text-amber'
-                      : 'text-subtext0 hover:bg-base hover:text-text'
+                      : 'text-subtext0 hover:bg-panel hover:text-text'
                   }`}
                 >
                   [{tab.index}:{tab.label}]

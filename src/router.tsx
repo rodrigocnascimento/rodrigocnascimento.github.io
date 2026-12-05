@@ -24,13 +24,13 @@ function TuiNotFound() {
         </Link>
         <Link
           to="/systems"
-          className="border border-surface0 bg-base px-3 py-1.5 text-subtext1 transition hover:border-cyan hover:text-cyan"
+          className="border border-surface0 bg-panel px-3 py-1.5 text-subtext1 transition hover:border-cyan hover:text-cyan"
         >
           /systems
         </Link>
         <Link
           to="/articles"
-          className="border border-surface0 bg-base px-3 py-1.5 text-subtext1 transition hover:border-cyan hover:text-cyan"
+          className="border border-surface0 bg-panel px-3 py-1.5 text-subtext1 transition hover:border-cyan hover:text-cyan"
         >
           /articles
         </Link>
