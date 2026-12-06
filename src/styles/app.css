@@ -1,0 +1,331 @@
+@import "tailwindcss";
+
+@theme {
+  --color-crust: #11111b;
+  --color-mantle: #181825;
+  --color-panel: #1e1e2e;
+  --color-surface0: #313244;
+  --color-surface1: #45475a;
+  --color-surface2: #585b70;
+  --color-overlay0: #6c7086;
+  --color-overlay1: #7f849c;
+  --color-subtext0: #a6adc8;
+  --color-subtext1: #bac2de;
+  --color-text: #cdd6f4;
+  --color-amber: #fab387;
+  --color-phosphor: #a6e3a1;
+  --color-cyan: #89b4fa;
+  --color-teal: #94e2d5;
+  --color-mauve: #cba6f7;
+  --color-yellow: #f9e2af;
+  --color-red: #f38ba8;
+
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: #11111b;
+    color: #cdd6f4;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: #11111b;
+    background-image:
+      radial-gradient(circle at 12% 10%, rgba(137, 180, 250, 0.045), transparent 36%),
+      radial-gradient(circle at 88% 14%, rgba(250, 179, 135, 0.045), transparent 34%),
+      linear-gradient(rgba(49, 50, 68, 0.16) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(49, 50, 68, 0.16) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    background-attachment: fixed;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: rgba(250, 179, 135, 0.28);
+    color: #cdd6f4;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #11111b;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #313244;
+    border-radius: 2px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #45475a;
+  }
+}
+
+/* TUI Pane & Borders */
+.tmux-pane {
+  background-color: rgba(30, 30, 46, 0.92);
+  border: 1px solid #313244;
+  box-shadow: inset 0 1px 0 rgba(205, 214, 244, 0.03);
+}
+
+.tmux-pane-deep {
+  background-color: rgba(17, 17, 27, 0.96);
+  border: 1px solid #313244;
+}
+
+.tmux-pane-hover {
+  transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+
+.tmux-pane-hover:hover {
+  border-color: rgba(250, 179, 135, 0.55);
+  background-color: rgba(30, 30, 46, 0.98);
+}
+
+.phosphor-glow {
+  text-shadow: 0 0 10px rgba(166, 227, 161, 0.35);
+}
+
+.amber-glow {
+  text-shadow: 0 0 10px rgba(250, 179, 135, 0.35);
+}
+
+.cyan-glow {
+  text-shadow: 0 0 10px rgba(137, 180, 250, 0.35);
+}
+
+/* Blinking terminal cursor */
+@keyframes tui-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.animate-tui-cursor {
+  animation: tui-blink 1.05s steps(1, end) infinite;
+}
+
+/* Pulse telemetry beacon */
+@keyframes telemetry-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+}
+
+.animate-telemetry-pulse {
+  animation: telemetry-pulse 2s ease-in-out infinite;
+}
+
+/* Cats Easter Egg Parade above the Tmux Status Bar */
+@keyframes cat-patrol {
+  0% {
+    transform: translateX(-160px);
+  }
+  100% {
+    transform: translateX(calc(100vw + 160px));
+  }
+}
+
+@keyframes cat-step {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+/* Docked bottom shell height token */
+:root {
+  --tmux-bar-height: 36px;
+  --shell-dock-height: max(20vh, 180px);
+}
+
+.cat-walker {
+  position: fixed;
+  bottom: calc(var(--tmux-bar-height) + var(--shell-dock-height) - 8px);
+  left: 0;
+  z-index: 45;
+  pointer-events: none;
+  will-change: transform;
+  animation-name: cat-patrol;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.cat-sprite {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  animation: cat-step 0.42s ease-in-out infinite;
+}
+
+/* MU-TH-UR 6000 Monochromatic CRT Terminal Overlay */
+.muthur-crt {
+  background: radial-gradient(ellipse at center, #061b0c 0%, #020a04 68%, #010502 100%);
+  color: #39ff7a;
+  text-shadow: 0 0 8px rgba(57, 255, 122, 0.55);
+}
+
+.muthur-scanlines {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.34) 3px,
+    rgba(0, 0, 0, 0.34) 4px
+  );
+}
+
+@keyframes muthur-flicker {
+  0%, 96%, 100% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0.94;
+  }
+  98% {
+    opacity: 0.99;
+  }
+  99% {
+    opacity: 0.92;
+  }
+}
+
+.muthur-flicker {
+  animation: muthur-flicker 6s infinite;
+}
+
+/* Compromised / Breached CRT Overlay & Atmosphere (Security Leaked) */
+.muthur-breach-crt {
+  background: radial-gradient(ellipse at center, #26050b 0%, #120206 66%, #080103 100%);
+  color: #ff4d6d;
+  text-shadow: 0 0 10px rgba(255, 77, 109, 0.55);
+}
+
+html[data-breached="true"] body {
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(243, 139, 168, 0.09), transparent 38%),
+    radial-gradient(circle at 88% 14%, rgba(250, 179, 135, 0.06), transparent 34%),
+    linear-gradient(rgba(243, 139, 168, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(243, 139, 168, 0.14) 1px, transparent 1px);
+}
+
+html[data-breached="true"] .tmux-pane {
+  border-color: rgba(243, 139, 168, 0.34);
+  box-shadow: inset 0 1px 0 rgba(243, 139, 168, 0.08);
+}
+
+@keyframes breach-glitch {
+  0%, 92%, 100% {
+    transform: translate(0, 0);
+  }
+  94% {
+    transform: translate(-1.5px, 0.5px);
+  }
+  96% {
+    transform: translate(1.5px, -0.5px);
+  }
+  98% {
+    transform: translate(-1px, 0);
+  }
+}
+
+.animate-breach-glitch {
+  animation: breach-glitch 3.6s infinite;
+}
+
+/* Root Theme Palettes (unlocked via /admin console) */
+html[data-theme="phosphor"] {
+  --color-crust: #030b05;
+  --color-mantle: #06140a;
+  --color-panel: #0a1f10;
+  --color-surface0: #164023;
+  --color-surface1: #1f5c32;
+  --color-text: #c6ffd6;
+  --color-subtext1: #93f0ae;
+  --color-subtext0: #69c987;
+  --color-amber: #39ff7a;
+  --color-phosphor: #7dffaa;
+  --color-cyan: #57e389;
+  --color-mauve: #8ff0a4;
+}
+
+html[data-theme="gruvbox"] {
+  --color-crust: #1d2021;
+  --color-mantle: #242424;
+  --color-panel: #282828;
+  --color-surface0: #3c3836;
+  --color-surface1: #504945;
+  --color-text: #ebdbb2;
+  --color-subtext1: #d5c4a1;
+  --color-subtext0: #bdae93;
+  --color-amber: #fe8019;
+  --color-phosphor: #b8bb26;
+  --color-cyan: #83a598;
+  --color-mauve: #d3869b;
+}
+
+html[data-theme="tokyo"] {
+  --color-crust: #0f111a;
+  --color-mantle: #16161e;
+  --color-panel: #1a1b26;
+  --color-surface0: #292e42;
+  --color-surface1: #3b4261;
+  --color-text: #c0caf5;
+  --color-subtext1: #a9b1d6;
+  --color-subtext0: #9aa5ce;
+  --color-amber: #ff9e64;
+  --color-phosphor: #9ece6a;
+  --color-cyan: #7aa2f7;
+  --color-mauve: #bb9af7;
+}
+
+html[data-theme="phosphor"] .tmux-pane,
+html[data-theme="gruvbox"] .tmux-pane,
+html[data-theme="tokyo"] .tmux-pane {
+  background-color: color-mix(in srgb, var(--color-panel) 94%, transparent);
+  border-color: var(--color-surface0);
+}
+
+html[data-theme="phosphor"] .tmux-pane-deep,
+html[data-theme="gruvbox"] .tmux-pane-deep,
+html[data-theme="tokyo"] .tmux-pane-deep {
+  background-color: color-mix(in srgb, var(--color-crust) 96%, transparent);
+  border-color: var(--color-surface0);
+}
+
+/* Global optional CRT scanline overlay toggled from /admin */
+.global-crt-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.16) 3px,
+    rgba(0, 0, 0, 0.16) 4px
+  );
+  opacity: 0.72;
+}

@@ -1,0 +1,11 @@
+# humanstxt.org/
+# The humans responsible & technology colophon
+
+# TEAM
+
+    Rodrigo Nascimento -- Senior Backend & Systems Engineer -- @rodrigocnascimento
+    Location: Belém, PA, Brazil (America/Belem)
+
+# TECHNOLOGY COLOPHON
+
+    TanStack Start, TanStack Router, React, TypeScript, Tailwind CSS, Nitro Static, GitHub Pages
