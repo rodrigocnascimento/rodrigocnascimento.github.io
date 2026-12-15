@@ -35,6 +35,7 @@ const PAGE_SIZE = 10
 
 const LANGUAGE_DOT: Record<string, string> = {
   TypeScript: '#89b4fa',
+  'Rust / TypeScript': '#fab387',
   JavaScript: '#f9e2af',
   Go: '#94e2d5',
   Python: '#a6e3a1',
@@ -231,23 +232,35 @@ function SystemsPage() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-3 border-b border-surface0 pb-3">
-                    <div className="min-w-0 text-left">
-                      <h2 className="font-mono text-base font-bold tracking-tight text-text">
-                        {project.name}
-                      </h2>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono">
-                        <span className="border border-surface0 bg-crust px-2 py-0.5 text-[10px] text-amber">
-                          {project.category}
-                        </span>
-                        {isForgejo && (
-                          <span className="border border-phosphor/40 bg-phosphor/10 px-2 py-0.5 text-[10px] text-phosphor">
-                            Forgejo
+                    <div className="flex min-w-0 items-start gap-3 text-left">
+                      {project.icon && (
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-surface0 bg-crust p-1.5">
+                          <img
+                            src={project.icon}
+                            alt={`Ícone ${project.name}`}
+                            loading="lazy"
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <h2 className="font-mono text-base font-bold tracking-tight text-text">
+                          {project.name}
+                        </h2>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono">
+                          <span className="border border-surface0 bg-crust px-2 py-0.5 text-[10px] text-amber">
+                            {project.category}
                           </span>
-                        )}
+                          {isForgejo && (
+                            <span className="border border-phosphor/40 bg-phosphor/10 px-2 py-0.5 text-[10px] text-phosphor">
+                              Forgejo
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-2 font-mono text-[11px] leading-snug text-cyan">
+                          {project.tagline}
+                        </p>
                       </div>
-                      <p className="mt-2 font-mono text-[11px] leading-snug text-cyan">
-                        {project.tagline}
-                      </p>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2 font-mono text-[11px]">
