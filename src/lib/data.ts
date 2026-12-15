@@ -1,13 +1,21 @@
 export interface CuratedProject {
   slug: string
   name: string
-  category: 'CLI / AST' | 'Browser / DevTools' | 'Infra / Ops' | 'SQL / Data' | 'TUI / Docs'
+  category:
+    | 'CLI / AST'
+    | 'Browser / DevTools'
+    | 'Infra / Ops'
+    | 'SQL / Data'
+    | 'TUI / Docs'
+    | 'Desktop / Tauri'
+    | 'WebHID / 3D'
   language: string
   tagline: string
   description: string
   installCommand: string
   repoUrl: string
   homepage?: string
+  icon?: string
   highlights: string[]
 }
 
@@ -100,6 +108,32 @@ export const PROFILE = {
 } as const
 
 export const CURATED_PROJECTS: CuratedProject[] = [
+  {
+    slug: 'pocketvault',
+    name: 'pocketvault',
+    category: 'Desktop / Tauri',
+    language: 'Rust / TypeScript',
+    tagline: 'Gerenciador desktop de ROMs e mídias para R36S e EmulationStation',
+    description:
+      'App desktop Windows feito com Tauri (Rust + TypeScript) que navega backups extensos com prévia de capa/vídeo, copia jogos para o cartão SD com gravação atômica (.pvpart + fsync), checagem de espaço em disco e gera um gamelist.xml enxuto.',
+    installCommand: 'https://github.com/rodrigocnascimento/pocketvault/releases/latest',
+    repoUrl: 'https://github.com/rodrigocnascimento/pocketvault',
+    icon: '/projects/pocketvault.png',
+    highlights: ['Tauri + Rust', 'Atomic SD Copy', 'gamelist.xml'],
+  },
+  {
+    slug: 'rawkey',
+    name: 'rawkey',
+    category: 'WebHID / 3D',
+    language: 'TypeScript',
+    tagline: 'Estúdio web para teclados QMK, VIA e Vial com WebHID e preview 2.5D/3D',
+    description:
+      'Configurador em tempo real direto no navegador (ao vivo via WebHID ou offline) com palco interativo em Three.js, suporte ao split Silakka54, gestão de layers QMK e import/export de keymaps .json e backups .vil.',
+    installCommand: 'git clone https://github.com/rodrigocnascimento/rawkey.git',
+    repoUrl: 'https://github.com/rodrigocnascimento/rawkey',
+    icon: '/projects/rawkey.png',
+    highlights: ['WebHID Live', 'Three.js 2.5D/3D', 'Silakka54 / QMK'],
+  },
   {
     slug: 'datasidekick',
     name: 'datasidekick',
